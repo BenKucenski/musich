@@ -73,6 +73,8 @@ The [design proposal](documents/immich_music_design_v2.md) provides context for 
 
 **✨ Visualizer** (under **Options** and in **EQ**) fills the screen: spectrum bars, oscilloscope, tunnel, starburst, starfield, hippy mode, and stems. If the song has been split, the stems drive it. **Hippy mode** needs stems: the vocals grow the flowers, the bass swirls the picture, the drums send out rainbow rings, and the other instruments draw a kaleidoscope. It is not for use while driving: while it is open the browser is asked for your location, and movement switches to car mode and keeps the visualizer off for two minutes. If location is denied or unavailable, musich cannot detect movement and only warns you. Location, and keeping the screen on, need HTTPS. Your location stays on the device.
 
+Each song can have its own visualization, shared by all your devices, so a playlist can be left running at an event. Set it ahead of time from a song's or folder's ⋯ menu with **✨ Visualization…** (several selected songs work too), or press **📌 Save** while watching. Songs with a saved one show ✨ before their name. For other songs, stepping through with ‹ › is remembered for that song, and a song never watched uses the last one you picked. A song saved as hippy mode shows the tunnel until its stems are available.
+
 ## Organize and play
 
 **Include subfolders**, **Start over**, **Expand all**, **New folder**, offline saving, and **Drag to** are under **Options**. On a phone, 📁 opens the folder tree, and **Options → Full screen** hides the browser bars (not available on iPhone). A reload or visiting Settings leaves full screen.
@@ -103,3 +105,11 @@ Stem splitting uses a StemDeck server. Add `"stemdeck_url": "https://stemdeck.ex
 Splitting sends the decrypted song to the StemDeck server. Stems are stored unencrypted under `stems/` in the data folder and removed after 90 unused days (adjustable). Stems need a connection; they aren't part of offline saving, and decoding them takes a few hundred MB of memory on the playing device.
 
 Playback uses the configured Immich key to fetch the original PNG and decrypt its audio with the Musich data folder's identity.txt. The PHP worker must be able to read that identity and run age. Playback checks MUSICH_AGE_BINARY first, then bin/age.exe (Windows) or bin/age under the private data folder, then the PHP worker's PATH.
+
+## Tests
+
+The playlist and resume behavior has tests in `tests/`. They need Node.js 20 or later and no packages:
+
+```powershell
+node --test
+```

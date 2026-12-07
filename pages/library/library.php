@@ -8,6 +8,7 @@ use Musich\CurrentUser;
 use Musich\Page;
 use Musich\Settings;
 use Musich\VirtualFolders;
+use Musich\Visuals;
 
 final class library extends Page
 {
@@ -15,6 +16,7 @@ final class library extends Page
     public static string $Account = '';
     public static array $Player = [];
     public static array $Presets = [];
+    public static array $Visuals = [];
 
     public static function Init(): void
     {
@@ -32,6 +34,7 @@ final class library extends Page
         self::$Data = self::data($email);
         self::$Player = Settings::player($email);
         self::$Presets = Settings::read(Settings::forUser($email))['presets'] ?? [];
+        self::$Visuals = Visuals::all($email);
     }
 
     /** Changes come from library.js, which stays on the page so the music keeps playing. */

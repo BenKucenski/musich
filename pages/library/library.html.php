@@ -60,6 +60,7 @@ use pages\library\library;
     <button type="button" id="resume-track" hidden>Resume playback</button>
 </footer>
 <script type="application/json" id="presets-data"><?= json_encode((object) library::$Presets, JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) ?></script>
+<script type="application/json" id="visuals-data"><?= json_encode((object) library::$Visuals, JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) ?></script>
 <dialog id="mixer" class="mixer" aria-label="Equalizer">
     <div class="mixer-row">
         <label class="check"><input type="checkbox" id="eq-on"> Equalizer</label>
@@ -101,6 +102,7 @@ use pages\library\library;
         <button type="button" id="visual-previous" class="secondary" aria-label="Previous visualization">‹</button>
         <strong id="visual-name"></strong>
         <button type="button" id="visual-next" class="secondary" aria-label="Next visualization">›</button>
+        <button type="button" id="visual-save" class="secondary" aria-pressed="false" title="Always use this visualization for this song">📌 Save</button>
         <button type="button" id="visual-close" class="secondary" aria-label="Close visualizer">✕</button>
     </div>
 </div>

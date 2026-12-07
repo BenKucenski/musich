@@ -57,6 +57,7 @@ try {
     require $projectRoot . '/app/VirtualFolders.php';
     require $projectRoot . '/app/StemDeck.php';
     require $projectRoot . '/app/Stems.php';
+    require $projectRoot . '/app/Visuals.php';
 
     session_start([
         'use_strict_mode' => true,
@@ -75,7 +76,7 @@ try {
     $web = new Web();
     $web->Init('/home', '/library', $projectRoot);
     $web->SignInPage = '/home';
-    $web->ProtectedPaths = array_merge($web->ProtectedPaths, ['/settings', '/library', '/audio', '/stems', '/presets', '/change_password', '/signout']);
+    $web->ProtectedPaths = array_merge($web->ProtectedPaths, ['/settings', '/library', '/audio', '/stems', '/presets', '/visuals', '/change_password', '/signout']);
     $web->SetSignedInCheck(static fn (): bool => CurrentUser::account() !== null);
     $web->RequireCSRFToken = true;
     if ($web->ControllerFile === null) {

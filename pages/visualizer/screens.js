@@ -154,7 +154,15 @@
     let running = false;
     let frame = 0;
     let tap = null;
-    let mode = load('visual', 0);
+    // Which visualization each song uses. Saved ones were chosen on purpose; the others
+    // note what was last used for the song. Songs with neither get the last one picked.
+    const KEYS = ['bars', 'scope', 'tunnel', 'starburst', 'starfield', 'hippy', 'stems'];
+    let visuals = JSON.parse($('#visuals-data').textContent);
+    let last = load('visual', 'bars');
+    let mode = 0;
+    let picked = false;          // by hand just now, rather than by the song
+    let shownHash = null;
+    let noteTimer;
     let wave = new Uint8Array(2048);
     let spectrum = new Uint8Array(1024);
     let peaks = [];
@@ -425,7 +433,10 @@
         const height = Math.round(canvas.clientHeight * scale);
         if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, {width, height});
         tap = window.mixerTap();
-        if (tap) MODES[mode][1]();
+        if (!tap) return;
+        // A playlist left running shows the tunnel rather than a notice while a song has no stems.
+        const waitingForStems = KEYS[mode] === 'hippy' && !picked && !tap.stems.size;
+        MODES[waitingForStems ? KEYS.indexOf('tunnel') : mode][1]();
     }
 
     function start() {
@@ -435,15 +446,88 @@
         draw();
     }
 
-    function setMode(step) {
-        mode = ((mode + step) % MODES.length + MODES.length) % MODES.length;
-        store('visual', mode);
+    const hashNow = () => queue.items[queue.position]?.hash ?? null;
+    const nameFor = key => MODES[KEYS.indexOf(key)]?.[0];
+
+    function showMode(next) {
+        $('#visual-save').ariaPressed = Boolean(visuals[shownHash]?.saved && visuals[shownHash].mode === KEYS[next]);
+        $('#visual-save').disabled = !shownHash;
+        if (next === mode && $('#visual-name').textContent) return;
+        mode = next;
         $('#visual-name').textContent = MODES[mode][0];
         peaks = [];
         blooms = [];
         rings = [];
         paint.clearRect(0, 0, canvas.width, canvas.height);
     }
+
+    /** The visualization for the song now playing. */
+    function showSong() {
+        shownHash = hashNow();
+        picked = false;
+        showMode(Math.max(0, KEYS.indexOf(visuals[shownHash]?.mode ?? last)));
+    }
+
+    async function keep(hashes, key, saved) {
+        for (const hash of hashes) {
+            if (key === '') delete visuals[hash];
+            else if (saved || !visuals[hash]?.saved) visuals[hash] = {mode: key, saved};
+        }
+        renderList();
+        try {
+            visuals = (await send('/visuals', {hashes, mode: key, saved})).visuals;
+            void keepShell();
+            return true;
+        } catch {
+            toast('Could not save the visualization. It will be forgotten when the page reloads.', true);
+            return false;
+        }
+    }
+
+    /** Stepping through by hand is noted for the song, once the choice settles. */
+    function step(by) {
+        picked = true;
+        showMode((mode + by + MODES.length) % MODES.length);
+        const key = last = KEYS[mode];
+        const hash = shownHash;
+        store('visual', key);
+        clearTimeout(noteTimer);
+        if (hash && !visuals[hash]?.saved) noteTimer = setTimeout(() => void keep([hash], key, false), 1500);
+    }
+
+    document.addEventListener('playerchange', () => { if (!view.hidden && hashNow() !== shownHash) showSong(); });
+    $('#visual-save').addEventListener('click', async () => {
+        if (!shownHash) return;
+        clearTimeout(noteTimer);
+        const on = $('#visual-save').ariaPressed !== 'true';
+        const hash = shownHash;
+        const key = KEYS[mode];
+        // Taking a save back leaves it as the song's last used.
+        const done = on ? await keep([hash], key, true) : await keep([hash], '', false) && await keep([hash], key, false);
+        showMode(mode);
+        if (done) toast(on ? `${MODES[mode][0]} saved for this song.` : 'No longer saved for this song.');
+    });
+
+    window.visualLabel = hash => visuals[hash]?.saved ? nameFor(visuals[hash].mode) : undefined;
+
+    /** Chooses ahead of time for songs or whole folders, from the playlist. */
+    window.visualMenu = items => {
+        const tracks = topmost(items).flatMap(item => isFolder(item) ? tracksUnder(item, subfolders.checked) : [trackAt.get(item)]);
+        const hashes = [...new Set(tracks.map(track => track.hash))];
+        if (!hashes.length) {
+            toast('There are no songs here.', true);
+            return;
+        }
+        const choose = (key, text) => [
+            (hashes.every(hash => (visuals[hash]?.saved ? visuals[hash].mode : '') === key) ? '✓ ' : '') + text,
+            async () => {
+                const many = hashes.length === 1 ? 'this song' : `${hashes.length} songs`;
+                if (await keep(hashes, key, key !== '')) toast(`${key ? text : 'No saved visualization'} for ${many}.`);
+            }
+        ];
+        showMenu(...menuAt, [choose('', 'Not saved (last used)'), '-',
+            ...KEYS.map(key => choose(key, nameFor(key) + (key === 'hippy' ? ' (needs stems)' : '')))]);
+    };
 
     function showControls() {
         view.classList.remove('idle');
@@ -458,7 +542,7 @@
         }
         $('#mixer').close();
         view.hidden = false;
-        setMode(0);
+        showSong();
         showControls();
         enterFullScreen();
         void keepAwake();
@@ -485,8 +569,8 @@
         });
     }
     $('#visual-close').addEventListener('click', () => closeVisualizer());
-    $('#visual-previous').addEventListener('click', () => setMode(-1));
-    $('#visual-next').addEventListener('click', () => setMode(1));
+    $('#visual-previous').addEventListener('click', () => step(-1));
+    $('#visual-next').addEventListener('click', () => step(1));
     view.addEventListener('pointerdown', showControls);
     view.addEventListener('pointermove', showControls);
 
@@ -498,9 +582,11 @@
     });
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape') closeVisualizer();
-        if (!view.hidden && event.key === 'ArrowRight') setMode(1);
-        if (!view.hidden && event.key === 'ArrowLeft') setMode(-1);
+        if (!view.hidden && event.key === 'ArrowRight') step(1);
+        if (!view.hidden && event.key === 'ArrowLeft') step(-1);
     });
+
+    renderList();   // now that saved visualizations can be marked
 
     // A reload while driving comes back to car mode.
     if (load('car', false) === true) openCar(false);

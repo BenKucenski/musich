@@ -289,6 +289,11 @@ function renderList() {
         const folder = isFolder(path);
         const track = trackAt.get(path);
         const title = element('span', {className: 'cell title', textContent: folder ? `📁 ${nameOf(path)}` : track.title, title: path});
+        const visual = window.visualLabel?.(track?.hash);
+        if (visual) {
+            // Ahead of the name, where a long one can't cut it off.
+            title.prepend(element('span', {className: 'visual-mark', textContent: '✨', title: `Visualization: ${visual}`}));
+        }
         title.append(element('span', {className: 'saved-mark', textContent: '⬇', title: 'Saved on this device', hidden: !saved.has(track?.hash)}));
         if (search) {
             title.append(element('small', {textContent: parentOf(path) || 'Music'}));
@@ -538,7 +543,31 @@ async function removeItems(items) {
 }
 
 // ---- context menu ----------------------------------------------------
+/** Sends a change as JSON, getting a fresh token if the page's has expired. */
+async function send(url, body) {
+    const post = () => fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': $('meta[name="csrf-token"]').content},
+        body: JSON.stringify(body)
+    });
+    let response = await post();
+    if (response.status === 403) {
+        const page = new DOMParser().parseFromString(await (await fetch('/library')).text(), 'text/html');
+        const token = page.querySelector('meta[name="csrf-token"]');
+        if (token) {
+            $('meta[name="csrf-token"]').content = token.content;
+            response = await post();
+        }
+    }
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? 'The request failed.');
+    return result;
+}
+
+let menuAt = [0, 0];
+
 function showMenu(x, y, entries) {
+    menuAt = [x, y];
     menu.replaceChildren(...entries.filter(Boolean).map(entry => {
         if (entry === '-') return element('hr');
         const [text, run] = entry;
@@ -563,6 +592,7 @@ function folderEntries(folder) {
         ['⤮ Shuffle play', () => playFolder(folder, true)],
         '-',
         ['Open', () => openFolder(folder)],
+        window.visualMenu && ['✨ Visualization…', () => window.visualMenu([folder])],
         ['New folder inside…', () => newFolder(folder)],
         real && '-',
         real && ['Copy to…', () => chooseDestination('copy', [folder])],
@@ -583,6 +613,7 @@ function itemMenu(x, y) {
     showMenu(x, y, [
         one && ['▶ Play', () => playFrom(first)],
         !one && ['▶ Play selected', () => playSelected(items)],
+        window.visualMenu && ['✨ Visualization…', () => window.visualMenu(items)],
         one && search && ['Show in folder', () => {
             openFolder(parentOf(first));
             select(first);
