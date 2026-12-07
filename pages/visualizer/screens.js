@@ -167,7 +167,7 @@
     let spectrum = new Uint8Array(1024);
     let peaks = [];
     let stars = [];
-    let hideTimer;
+    let hintTimer;
     const COLORS = {vocals: '#ff7ac6', drums: '#ffd166', bass: '#6ea8ff', other: '#7ee0a1', guitar: '#ff9f5a', piano: '#c9bcff'};
 
     /** 0 to 1 for part of the spectrum, from one analyser. */
@@ -529,10 +529,17 @@
             ...KEYS.map(key => choose(key, nameFor(key) + (key === 'hippy' ? ' (needs stems)' : '')))]);
     };
 
-    function showControls() {
-        view.classList.remove('idle');
-        clearTimeout(hideTimer);
-        hideTimer = setTimeout(() => view.classList.add('idle'), 4000);
+    // Closed to begin with, which leaves the bottom clear for the browser's own full-screen notice.
+    function showControls(open) {
+        $('#visual-controls').hidden = !open;
+        view.classList.toggle('idle', !open);
+        $('#visual-hint').hidden = true;
+    }
+
+    function showHint() {
+        $('#visual-hint').hidden = false;
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(() => { $('#visual-hint').hidden = true; }, 4000);
     }
 
     function openVisualizer() {
@@ -543,7 +550,8 @@
         $('#mixer').close();
         view.hidden = false;
         showSong();
-        showControls();
+        showControls(false);
+        showHint();
         enterFullScreen();
         void keepAwake();
         window.mixerVisualize(true);
@@ -571,8 +579,9 @@
     $('#visual-close').addEventListener('click', () => closeVisualizer());
     $('#visual-previous').addEventListener('click', () => step(-1));
     $('#visual-next').addEventListener('click', () => step(1));
-    view.addEventListener('pointerdown', showControls);
-    view.addEventListener('pointermove', showControls);
+    view.addEventListener('click', event => {
+        if (!event.target.closest('#visual-controls')) showControls($('#visual-controls').hidden);
+    });
 
     // The phone's back gesture or Escape leaves full screen; take the view with it.
     document.addEventListener('fullscreenchange', () => {

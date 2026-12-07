@@ -98,12 +98,13 @@ use pages\library\library;
 <div class="visualizer screen" id="visualizer" hidden>
     <canvas id="visual" aria-hidden="true"></canvas>
     <p id="visual-status" role="status"></p>
-    <div class="visual-controls">
+    <p id="visual-hint">Tap for options</p>
+    <div class="visual-controls" id="visual-controls" hidden>
         <button type="button" id="visual-previous" class="secondary" aria-label="Previous visualization">‹</button>
         <strong id="visual-name"></strong>
         <button type="button" id="visual-next" class="secondary" aria-label="Next visualization">›</button>
         <button type="button" id="visual-save" class="secondary" aria-pressed="false" title="Always use this visualization for this song">📌 Save</button>
-        <button type="button" id="visual-close" class="secondary" aria-label="Close visualizer">✕</button>
+        <button type="button" id="visual-close" class="secondary">✕ Exit full screen</button>
     </div>
 </div>
 <div class="context-menu" id="menu" role="menu" hidden></div>

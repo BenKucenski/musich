@@ -161,9 +161,12 @@ dialog .actions { justify-content: flex-end; }
 }
 .visualizer canvas { width: 100%; height: 100%; }
 #visual-status { position: absolute; top: 45%; width: 100%; text-align: center; }
-.visual-controls { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .75rem; white-space: nowrap; padding: .5rem .75rem; background: #1e1c29cc; border-radius: .75rem; transition: opacity .4s; }
+.visual-controls { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 1rem); white-space: nowrap; padding: .75rem; background: #1e1c29e6; border-radius: .75rem; }
+.visual-controls[hidden] { display: none; }
+.app .visual-controls button { min-height: 3rem; min-width: 3rem; }
+#visual-name { min-width: 8rem; text-align: center; }
+#visual-hint { position: absolute; top: 1rem; width: 100%; margin: 0; text-align: center; color: #fff; text-shadow: 0 0 .4rem #000; pointer-events: none; }
 .visualizer.idle { cursor: none; }
-.visualizer.idle .visual-controls { opacity: 0; }
 .mixer > .visual-open { margin-top: .75rem; }
 pre { overflow: auto; background: #14131d; padding: .6rem; border-radius: .35rem; font-size: .8rem; }
 summary { cursor: pointer; margin-top: 1rem; }
