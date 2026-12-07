@@ -93,7 +93,7 @@
     });
 
     // ---- movement ----------------------------------------------------
-    const MOVING = 2.5;                 // metres a second, quicker than walking
+    const MOVING = 8.9;                 // metres a second, about 20 mph
     const STILL_FOR = 2 * 60 * 1000;    // so a stop light doesn't bring the visualizer back
     let watch = null;
     let before = null;
