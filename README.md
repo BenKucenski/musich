@@ -69,7 +69,7 @@ The [design proposal](documents/immich_music_design_v2.md) provides context for 
 
 ## Organize and play
 
-**Include subfolders**, **Start over**, **Expand all**, **New folder**, offline saving, and **Drag to** are under **Options**. On a phone, 📁 opens the folder tree.
+**Include subfolders**, **Start over**, **Expand all**, **New folder**, offline saving, and **Drag to** are under **Options**. On a phone, 📁 opens the folder tree, and **Options → Full screen** hides the browser bars (not available on iPhone). A reload or visiting Settings leaves full screen.
 
 The Library page is a folder tree beside the open folder's track list, with the player below. Browsing, searching, and organizing keep the music playing.
 

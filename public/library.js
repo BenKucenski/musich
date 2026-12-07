@@ -1095,6 +1095,22 @@ document.addEventListener('keydown', event => {
     toggle(treeToggle, tree, false);
 });
 $('#new-folder').addEventListener('click', () => toggle(moreToggle, more, false));
+
+// iPhones don't offer full screen to pages, so the button only shows where it works.
+const fullScreen = $('#full-screen');
+fullScreen.hidden = !document.fullscreenEnabled;
+fullScreen.addEventListener('click', async () => {
+    toggle(moreToggle, more, false);
+    try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen({navigationUI: 'hide'});
+    } catch {
+        toast('This browser would not switch to full screen.', true);
+    }
+});
+document.addEventListener('fullscreenchange', () => {
+    fullScreen.textContent = document.fullscreenElement ? '⛶ Exit full screen' : '⛶ Full screen';
+});
 $('#start-over').addEventListener('click', () => playFolder(current, undefined, true));
 
 function playOpen(random) {

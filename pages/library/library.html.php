@@ -20,6 +20,7 @@ use pages\library\library;
                 <button type="button" id="start-over" class="secondary" disabled>↺ Start over</button>
                 <label class="check"><input type="checkbox" id="include-subfolders"> Include subfolders</label>
                 <button type="button" id="expand-all" class="secondary" hidden>Expand all</button>
+                <button type="button" id="full-screen" class="secondary" hidden>⛶ Full screen</button>
                 <button type="button" id="new-folder" class="secondary">New folder</button>
                 <button type="button" id="save-offline" class="secondary" hidden>⬇ Save offline</button>
                 <button type="button" id="clear-offline" class="secondary" hidden></button>
