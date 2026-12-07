@@ -161,7 +161,7 @@ dialog .actions { justify-content: flex-end; }
 }
 .visualizer canvas { width: 100%; height: 100%; }
 #visual-status { position: absolute; top: 45%; width: 100%; text-align: center; }
-.visual-controls { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 1rem); white-space: nowrap; padding: .75rem; background: #1e1c29e6; border-radius: .75rem; }
+.visual-controls { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 1rem); white-space: nowrap; padding: .75rem; background: #1e1c29e6; border-radius: .75rem; }
 .visual-controls[hidden] { display: none; }
 .app .visual-controls button { min-height: 3rem; min-width: 3rem; }
 #visual-name { min-width: 8rem; text-align: center; }
