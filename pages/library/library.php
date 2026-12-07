@@ -14,6 +14,7 @@ final class library extends Page
     public static array $Data = [];
     public static string $Account = '';
     public static array $Player = [];
+    public static array $Presets = [];
 
     public static function Init(): void
     {
@@ -30,6 +31,7 @@ final class library extends Page
         self::$Account = hash('sha256', $email);
         self::$Data = self::data($email);
         self::$Player = Settings::player($email);
+        self::$Presets = Settings::read(Settings::forUser($email))['presets'] ?? [];
     }
 
     /** Changes come from library.js, which stays on the page so the music keeps playing. */

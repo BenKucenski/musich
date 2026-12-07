@@ -141,7 +141,7 @@ async function keepShell() {
     try {
         await navigator.serviceWorker.register('/sw');
         const cache = await caches.open('musich-shell');
-        for (const url of ['/library', '/library.js', '/style.css']) {
+        for (const url of ['/library', '/library.js', '/mixer', '/style.css']) {
             const response = await fetch(url);
             if (response.ok && !response.redirected) await cache.put(url, response);
         }
@@ -600,6 +600,13 @@ document.addEventListener('pointerdown', event => {
 addEventListener('blur', () => { menu.hidden = true; });
 
 // ---- tree and list events --------------------------------------------
+// Picking a folder closes the drawer (before the handler below redraws the tree).
+tree.addEventListener('click', event => {
+    if (event.target.closest('.tree-row') && !event.target.closest('.tree-caret')?.textContent) {
+        tree.classList.remove('open');
+        $('#tree-toggle').setAttribute('aria-expanded', 'false');
+    }
+});
 tree.addEventListener('click', event => {
     const row = event.target.closest('.tree-row');
     if (!row) return;
@@ -1032,7 +1039,62 @@ audio.addEventListener('ended', () => {
 for (const name of ['playing', 'pause', 'ended']) audio.addEventListener(name, showState);
 addEventListener('pagehide', () => savePosition(true));
 
+// ---- tree width ------------------------------------------------------
+const splitter = $('#splitter');
+
+function setTreeWidth(width) {
+    const library = $('#library');
+    if (width === null) {
+        library.style.removeProperty('--tree-width');
+    } else {
+        width = Math.round(Math.max(120, Math.min(width, library.clientWidth * 0.7)));
+        library.style.setProperty('--tree-width', `${width}px`);
+    }
+    store('tree-width', width);
+}
+
+splitter.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    splitter.setPointerCapture(event.pointerId);
+    splitter.classList.add('dragging');
+});
+splitter.addEventListener('pointermove', event => {
+    if (splitter.hasPointerCapture(event.pointerId)) setTreeWidth(event.clientX - $('#library').getBoundingClientRect().left);
+});
+splitter.addEventListener('lostpointercapture', () => splitter.classList.remove('dragging'));
+splitter.addEventListener('dblclick', () => setTreeWidth(null));
+splitter.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    setTreeWidth(tree.offsetWidth + (event.key === 'ArrowRight' ? 20 : -20));
+});
+const treeWidth = load('tree-width', null);
+if (Number.isFinite(treeWidth)) $('#library').style.setProperty('--tree-width', `${treeWidth}px`);
+
 // ---- toolbar ---------------------------------------------------------
+// Less-used actions sit in a panel; on narrow screens the folder tree is a drawer.
+function toggle(button, target, open) {
+    target.classList.toggle('open', open);
+    if (target.id === 'more') target.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+}
+
+const more = $('#more');
+const moreToggle = $('#more-toggle');
+const treeToggle = $('#tree-toggle');
+moreToggle.addEventListener('click', () => toggle(moreToggle, more, more.hidden));
+treeToggle.addEventListener('click', () => toggle(treeToggle, tree, !tree.classList.contains('open')));
+document.addEventListener('pointerdown', event => {
+    if (!more.contains(event.target) && !moreToggle.contains(event.target) && !dialog.open) toggle(moreToggle, more, false);
+    if (!tree.contains(event.target) && !treeToggle.contains(event.target) && !menu.contains(event.target)) toggle(treeToggle, tree, false);
+});
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    toggle(moreToggle, more, false);
+    toggle(treeToggle, tree, false);
+});
+$('#new-folder').addEventListener('click', () => toggle(moreToggle, more, false));
 $('#start-over').addEventListener('click', () => playFolder(current, undefined, true));
 
 function playOpen(random) {

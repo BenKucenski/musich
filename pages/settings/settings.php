@@ -7,6 +7,8 @@ use InvalidArgumentException;
 use Musich\CurrentUser;
 use Musich\Page;
 use Musich\Settings as UserSettings;
+use Musich\StemDeck;
+use Musich\Stems;
 use RuntimeException;
 
 final class settings extends Page
@@ -15,6 +17,8 @@ final class settings extends Page
     public static array $Settings = [];
     public static array $Servers = [];
     public static array $Player = [];
+    public static string $StemDeck = '';
+    public static int $StemBytes = 0;
 
     public static function Init(): void
     {
@@ -28,12 +32,14 @@ final class settings extends Page
         self::$Settings = UserSettings::read(self::$file);
         self::$Servers = UserSettings::serverOptions();
         self::$Player = UserSettings::player($account->Email);
+        self::$StemDeck = StemDeck::url();
+        self::$StemBytes = Stems::bytes($account->Email);
     }
 
     public static function Post(): void
     {
         $action = self::field('action');
-        if (!in_array($action, ['immich', 'test', 'disconnect', 'encryption', 'player'], true)) {
+        if (!in_array($action, ['immich', 'test', 'disconnect', 'encryption', 'player', 'stems', 'clear_stems'], true)) {
             http_response_code(403);
             self::$Error = 'This action is unavailable.';
             return;
@@ -55,6 +61,13 @@ final class settings extends Page
                     $settings['keep_days'] = self::days('keep_days', 3650);
                     $settings['keep_played'] = self::field('keep_played') === '1';
                     $notice = 'Player options saved.';
+                } elseif ($action === 'stems') {
+                    $settings['stems_enabled'] = self::field('stems_enabled') === '1';
+                    $settings['stem_days'] = self::days('stem_days', 3650);
+                    $notice = 'Stem options saved.';
+                } elseif ($action === 'clear_stems') {
+                    Stems::prune(CurrentUser::account()->Email, null);
+                    $notice = 'Cached stems deleted.';
                 } elseif ($action === 'encryption') {
                     $recipient = trim(self::field('recipient'));
                     if ($recipient !== '' && !UserSettings::validRecipient($recipient)) {

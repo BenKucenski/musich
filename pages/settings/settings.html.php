@@ -19,6 +19,36 @@ $servers = settings::$Servers;
         </form>
     </section>
     <section class="panel">
+        <h2>Stem splitting</h2>
+        <?php if (settings::$StemDeck !== ''): ?>
+        <p>StemDeck server: <?= h(settings::$StemDeck) ?></p>
+        <?php else: ?>
+        <p class="message error">No StemDeck server is set up yet.</p>
+        <?php endif ?>
+        <form method="post" action="/settings">
+            <?= Csrf::HiddenInput() ?>
+            <label class="check"><input type="checkbox" name="stems_enabled" value="1" <?= settings::$Player['stems_enabled'] ? 'checked' : '' ?>> Enable stem splitting</label>
+            <label>Days to keep unused stems <input type="number" name="stem_days" min="1" max="3650" required value="<?= settings::$Player['stem_days'] ?>"></label>
+            <p class="help">Splitting sends the song's decrypted audio to the StemDeck server. The stems are kept unencrypted in the musich data folder.</p>
+            <button name="action" value="stems">Save stem options</button>
+        </form>
+        <?php if (settings::$StemBytes > 0): ?>
+        <form method="post" action="/settings" class="disconnect">
+            <?= Csrf::HiddenInput() ?>
+            <button class="secondary" name="action" value="clear_stems">Delete cached stems (<?= number_format(settings::$StemBytes / 1048576) ?> MB)</button>
+        </form>
+        <?php endif ?>
+        <details>
+            <summary>How to connect StemDeck</summary>
+            <p>Add <code>stemdeck_url</code> to <code>site.json</code> in the musich data folder, next to your Immich servers:</p>
+            <pre>{
+  "immich_servers": ["https://photos.example.com"],
+  "stemdeck_url": "https://stemdeck.example.com"
+}</pre>
+            <p>If you already use StemDeck with BereanFruit, copy the value of <code>STEMDECK_URL</code> from its <code>env.php</code>. The musich server must be able to reach that address. Then reload this page and enable stem splitting.</p>
+        </details>
+    </section>
+    <section class="panel">
         <h2>Immich connection</h2>
         <?php if (isset($settings['immich'])): ?>
         <p>Saved for <?= h($settings['immich']['user']) ?> at <?= h($settings['immich']['server']) ?>.</p>

@@ -48,6 +48,8 @@ final class Settings
             'login_days' => (int) ($settings['login_days'] ?? 90),
             'keep_days' => (int) ($settings['keep_days'] ?? 30),
             'keep_played' => (bool) ($settings['keep_played'] ?? false),
+            'stems_enabled' => (bool) ($settings['stems_enabled'] ?? false),
+            'stem_days' => (int) ($settings['stem_days'] ?? 90),
         ];
     }
 

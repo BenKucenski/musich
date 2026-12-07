@@ -38,14 +38,16 @@ body.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column;
 .app main > .message { margin: .75rem; }
 .app button { padding: .35rem .75rem; }
 button:disabled { opacity: .45; cursor: default; }
-.library { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); }
-.sidebar { overflow: auto; border-right: 1px solid #353345; padding: .5rem 0; user-select: none; }
+.library { flex: 1; min-height: 0; display: grid; grid-template-columns: min(var(--tree-width, 18rem), 70%) 5px minmax(0, 1fr); }
+.sidebar { overflow: auto; padding: .5rem 0; user-select: none; }
 .tree-row { display: flex; align-items: center; gap: .35rem; padding: .25rem .6rem .25rem .4rem; cursor: pointer; border-left: 3px solid transparent; }
 .tree-row:hover { background: #242232; }
 .tree-row.active { background: #353047; border-left-color: #c9bcff; font-weight: 650; }
 .tree-caret { flex: 0 0 1.2rem; text-align: center; color: #bbb6cb; }
 .tree-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-count { font-size: .75rem; color: #bbb6cb; }
+.splitter { cursor: col-resize; touch-action: none; background: #353345; }
+.splitter:hover, .splitter:focus-visible, .splitter.dragging { background: #c9bcff; outline: none; }
 .content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem .75rem; border-bottom: 1px solid #353345; }
 .toolbar label { display: inline-flex; align-items: center; gap: .35rem; margin: 0; font-weight: 500; }
@@ -88,14 +90,6 @@ dialog .actions { justify-content: flex-end; }
 .check { display: flex; align-items: center; gap: .5rem; font-weight: 500; }
 .saved-mark { color: #8fd0b5; margin-left: .4rem; }
 
-@media (max-width: 720px) {
-    .library { grid-template-columns: 1fr; grid-template-rows: minmax(0, 9rem) minmax(0, 1fr); }
-    .sidebar { border-right: 0; border-bottom: 1px solid #353345; }
-    .row { grid-template-columns: 2.4rem minmax(0, 1fr) 3.5rem 2.4rem; }
-    .row .number, .row .artist { display: none; }
-    .toolbar input[type="search"] { width: 100%; }
-    .app .identity span { display: none; }
-}
 
 .password { position: relative; margin: .35rem 0 1rem; }
 .password input { margin: 0; padding-right: 3rem; }
@@ -122,3 +116,54 @@ dialog .actions { justify-content: flex-end; }
 @keyframes bounce { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { [data-state="playing"] .indicator i { animation: none; } [data-state="playing"] .indicator i:nth-child(2) { height: 55%; } }
+
+.toolbar { position: relative; }
+#tree-toggle, .path + #tree-toggle { display: none; }
+.more { position: absolute; top: 100%; left: .75rem; z-index: 8; display: flex; flex-direction: column; align-items: stretch; gap: .5rem; min-width: 15rem; max-height: 60vh; overflow: auto; padding: .75rem; background: #262335; border: 1px solid #666078; border-radius: .5rem; box-shadow: 0 .5rem 1.5rem #0008; }
+.more label { margin: 0; }
+.more fieldset { display: flex; gap: 1rem; border: 1px solid #3d394d; border-radius: .45rem; }
+
+.mixer { position: fixed; inset: auto .75rem 5.5rem auto; margin: 0; z-index: 9; width: min(34rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 7rem); overflow: auto; padding: .75rem; box-shadow: 0 .5rem 1.5rem #000a; }
+.mixer-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.mixer-row .check { margin: 0 auto 0 0; }
+.mixer-row select { width: auto; margin: 0; padding: .3rem; flex: 1 1 8rem; }
+.mixer canvas { display: block; width: 100%; height: 3rem; margin: .5rem 0; background: #14131d; border-radius: .35rem; }
+.mixer h2 { margin: .75rem 0 .5rem; font-size: 1rem; }
+.mixer input[type="range"] { margin: 0; padding: 0; border: 0; background: transparent; accent-color: #c9bcff; }
+.bands { display: flex; justify-content: space-between; }
+.band { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; margin: 0; font-size: .72rem; font-weight: 500; }
+.band:first-child { border-right: 1px solid #3d394d; }
+.mixer input.vertical { writing-mode: vertical-lr; direction: rtl; width: 1.6rem; height: 8rem; touch-action: none; }
+.stem { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 3rem; align-items: center; gap: .5rem; margin: .35rem 0; font-weight: 500; }
+.stem output { text-align: right; font-size: .8rem; }
+pre { overflow: auto; background: #14131d; padding: .6rem; border-radius: .35rem; font-size: .8rem; }
+summary { cursor: pointer; margin-top: 1rem; }
+
+@media (max-width: 720px) {
+    .app .masthead { flex-wrap: nowrap; min-height: 0; padding: .35rem .6rem; gap: .5rem; }
+    .app .brand { font-size: 1.15rem; }
+    .app .identity span { display: none; }
+    .library { grid-template-columns: minmax(0, 1fr); position: relative; }
+    .splitter { display: none; }
+    .sidebar { display: none; position: absolute; inset: 0 18% 0 0; z-index: 8; background: #13131b; border-right: 1px solid #666078; box-shadow: .5rem 0 1.5rem #000a; }
+    .sidebar.open { display: block; }
+    .tree-row { min-height: 2.75rem; }
+    #tree-toggle, .path + #tree-toggle { display: inline-block; }
+    .wide { display: none; }
+    .toolbar { padding: .4rem .5rem; gap: .4rem; }
+    .app .toolbar > button { min-height: 2.75rem; min-width: 2.75rem; }
+    .path { flex-wrap: nowrap; overflow: auto; white-space: nowrap; }
+    .toolbar input[type="search"] { flex: 1; width: 0; min-height: 2.75rem; }
+    .more { left: .5rem; right: .5rem; }
+    .row { grid-template-columns: 2.75rem minmax(0, 1fr) 3rem 2.4rem; min-height: 3rem; padding: .25rem .4rem; }
+    .row .number, .row .artist { display: none; }
+    .app .row button:first-child { min-height: 2.5rem; }
+    .player { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; padding: .5rem; }
+    .now, .player audio, #resume-track { grid-column: 1 / -1; }
+    .now { order: -2; }
+    .player audio { order: -1; width: 100%; }
+    .app .player > button { min-height: 3rem; white-space: nowrap; padding-inline: .25rem; }
+    .selection-bar { gap: .35rem; }
+    .toast { bottom: 12rem; }
+    .mixer { inset: auto 0 0 0; width: 100%; max-width: 100%; max-height: 85dvh; border-radius: .75rem .75rem 0 0; }
+}

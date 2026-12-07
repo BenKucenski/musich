@@ -5,25 +5,30 @@ use pages\library\library;
 <p class="message">Your library is empty. Connect Immich in <a href="/settings">Settings</a>, then run the music importer.</p>
 <?php else: ?>
 <script type="application/json" id="library-data"><?= json_encode(library::$Data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) ?></script>
-<div class="library" id="library" data-account="<?= h(library::$Account) ?>" data-keep-days="<?= library::$Player['keep_days'] ?>" data-keep-played="<?= (int) library::$Player['keep_played'] ?>">
+<div class="library" id="library" data-account="<?= h(library::$Account) ?>" data-keep-days="<?= library::$Player['keep_days'] ?>" data-keep-played="<?= (int) library::$Player['keep_played'] ?>" data-stems="<?= (int) library::$Player['stems_enabled'] ?>">
     <nav class="sidebar" id="tree" aria-label="Folders"></nav>
+    <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Resize the folder tree" tabindex="0" title="Drag to resize. Double-click to reset."></div>
     <section class="content">
         <div class="toolbar">
             <div class="path" id="path" aria-label="Current folder"></div>
+            <button type="button" id="tree-toggle" class="secondary" aria-label="Show folders" aria-expanded="false">📁</button>
             <button type="button" id="play-folder">▶ Play</button>
-            <button type="button" id="start-over" class="secondary" disabled>↺ Start over</button>
-            <button type="button" id="shuffle-folder" class="secondary">⤮ Shuffle play</button>
-            <label><input type="checkbox" id="include-subfolders"> Include subfolders</label>
-            <button type="button" id="expand-all" class="secondary" hidden>Expand all</button>
-            <button type="button" id="new-folder" class="secondary">New folder</button>
-            <button type="button" id="save-offline" class="secondary" hidden>⬇ Save offline</button>
-            <button type="button" id="clear-offline" class="secondary" hidden></button>
-            <span title="What dragging does. Hold Ctrl to copy or Shift to move.">
-                Drag to
-                <label><input type="radio" name="drag-mode" value="copy" checked> Copy</label>
-                <label><input type="radio" name="drag-mode" value="move"> Move</label>
-            </span>
+            <button type="button" id="shuffle-folder" class="secondary" aria-label="Shuffle play">⤮<span class="wide"> Shuffle play</span></button>
+            <button type="button" id="more-toggle" class="secondary" aria-expanded="false">⋯<span class="wide"> Options</span></button>
             <input type="search" id="search" placeholder="Search all music" aria-label="Search all music">
+            <div class="more" id="more" hidden>
+                <button type="button" id="start-over" class="secondary" disabled>↺ Start over</button>
+                <label class="check"><input type="checkbox" id="include-subfolders"> Include subfolders</label>
+                <button type="button" id="expand-all" class="secondary" hidden>Expand all</button>
+                <button type="button" id="new-folder" class="secondary">New folder</button>
+                <button type="button" id="save-offline" class="secondary" hidden>⬇ Save offline</button>
+                <button type="button" id="clear-offline" class="secondary" hidden></button>
+                <fieldset title="What dragging does. Hold Ctrl to copy or Shift to move.">
+                    <legend>Drag to</legend>
+                    <label class="check"><input type="radio" name="drag-mode" value="copy" checked> Copy</label>
+                    <label class="check"><input type="radio" name="drag-mode" value="move"> Move</label>
+                </fieldset>
+            </div>
         </div>
         <div class="list" id="list" tabindex="0" aria-label="Tracks"></div>
         <div class="selection-bar" id="selection-bar" hidden>
@@ -47,8 +52,25 @@ use pages\library\library;
     <audio id="track-audio" controls preload="auto"></audio>
     <button type="button" id="next-track" class="secondary" aria-label="Next track" disabled>⏭</button>
     <button type="button" id="shuffle-toggle" class="secondary" aria-pressed="false">⤮ Shuffle</button>
+    <button type="button" id="eq-open" class="secondary" aria-pressed="false">🎚 EQ</button>
     <button type="button" id="resume-track" hidden>Resume playback</button>
 </footer>
+<script type="application/json" id="presets-data"><?= json_encode((object) library::$Presets, JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) ?></script>
+<dialog id="mixer" class="mixer" aria-label="Equalizer">
+    <div class="mixer-row">
+        <label class="check"><input type="checkbox" id="eq-on"> Equalizer</label>
+        <select id="preset" aria-label="Preset"></select>
+        <button type="button" id="save-preset" class="secondary">Save</button>
+        <button type="button" id="delete-preset" class="secondary" disabled>Delete</button>
+        <button type="button" id="eq-close" class="secondary" aria-label="Close equalizer">✕</button>
+    </div>
+    <canvas id="spectrum" width="640" height="60" aria-hidden="true"></canvas>
+    <div class="bands" id="bands"></div>
+    <section id="stem-section" hidden>
+        <h2>Stems</h2>
+        <div id="stem-controls"></div>
+    </section>
+</dialog>
 <div class="context-menu" id="menu" role="menu" hidden></div>
 <dialog id="dialog">
     <form method="dialog">
@@ -64,4 +86,5 @@ use pages\library\library;
 </dialog>
 <p class="message toast" id="toast" role="status" hidden></p>
 <script defer src="/library.js"></script>
+<script defer src="/mixer"></script>
 <?php endif ?>

@@ -69,6 +69,8 @@ The [design proposal](documents/immich_music_design_v2.md) provides context for 
 
 ## Organize and play
 
+**Include subfolders**, **Start over**, **Expand all**, **New folder**, offline saving, and **Drag to** are under **Options**. On a phone, 📁 opens the folder tree.
+
 The Library page is a folder tree beside the open folder's track list, with the player below. Browsing, searching, and organizing keep the music playing.
 
 - **Play:** press a song's play button or double-click it. **Play** and **Shuffle play** start the open folder, and a folder's own play button starts that folder. **Include subfolders** chooses whether the folders below are played too.
@@ -85,5 +87,13 @@ Tick **Stay signed in on this device** when signing in. It lasts 90 days unless 
 Under **Settings → Player**, choose how long saved songs are kept (30 days by default) and whether every song you play is saved. On the Library page, **Save offline** downloads the selection or the open folder (with **Include subfolders**, everything under it). Saved songs show ⬇ and play without a connection; saving them again restarts their time. Open the library once while connected, then bookmark it or add it to the home screen. Signing out removes the saved songs.
 
 This needs a browser with service workers on the player, such as an Android music player, and HTTPS (or localhost). Players that only take files over USB can't use it. Saved songs are decrypted copies held in the browser, so only turn this on for devices you trust.
+
+## Equalizer and stems
+
+**EQ** in the player bar opens a 10-band equalizer with a preamp, spectrum bars, common presets, and your own saved presets (shared by your devices). Slider positions are remembered per device. Audio is only processed while the equalizer or stems are on.
+
+Stem splitting uses a StemDeck server. Add `"stemdeck_url": "https://stemdeck.example.com"` to `site.json` in the data folder (the same address as BereanFruit's `STEMDECK_URL`), then tick **Settings → Stem splitting → Enable stem splitting**. Play a song, open **EQ**, and choose **Split this song into stems**. Keep the page open while it works. Then set each stem's level or pick a stem preset such as Karaoke.
+
+Splitting sends the decrypted song to the StemDeck server. Stems are stored unencrypted under `stems/` in the data folder and removed after 90 unused days (adjustable). Stems need a connection; they aren't part of offline saving, and decoding them takes a few hundred MB of memory on the playing device.
 
 Playback uses the configured Immich key to fetch the original PNG and decrypt its audio with the Musich data folder's identity.txt. The PHP worker must be able to read that identity and run age. Playback checks MUSICH_AGE_BINARY first, then bin/age.exe (Windows) or bin/age under the private data folder, then the PHP worker's PATH.
