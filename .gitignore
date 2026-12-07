@@ -1,0 +1,4 @@
+/vendor/
+/data/
+/site.local.json
+/public/web.config

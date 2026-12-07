@@ -1,0 +1,74 @@
+# musich
+
+Musich is a self-hosted PHP project for private music workflows with Immich. Musich packages MP3s as encrypted PNGs in Immich and keeps their virtual folder structure in a local catalog.
+
+## Start locally
+
+Use PHP 8.4 or later and Composer with access to QuickDRY9. From the repo root in PowerShell:
+
+```powershell
+composer install
+New-Item -ItemType Directory -Force data | Out-Null
+$env:MUSICH_DATA_FOLDER = (Resolve-Path data).Path
+php tasks/create_user.php
+php -S 127.0.0.1:8080 -t public public/index.php
+```
+
+Open `http://127.0.0.1:8080` and sign in with the temporary password. The first sign-in requires a new password. The account command accepts piped lines for email, temporary password, and confirmation. For development with an existing checkout, set `MUSICH_QUICKDRY_SOURCE` to the QuickDRY9 repository root to load its PHP classes directly.
+
+Use `public/` as the document root. Set `MUSICH_DATA_FOLDER` to the same pre-existing absolute directory for CLI and web processes. It defaults to `data/` under the repo. Restrict directory access to musich administrators and its service account, including via ACLs on Windows. The directory holds password hashes, sessions, rate-limit counters, and per-user settings. Immich API keys are stored in the corresponding private JSON files and are readable by anyone with access to those files or their backups. Serve the app over HTTPS outside local development.
+
+## IIS and routing
+
+Point the IIS website at the repository's `public/` directory. Enable the IIS URL Rewrite module and configure PHP FastCGI for the site. The included `public/web.config` serves the stylesheet and player scripts directly and rewrites page requests to QuickDRY9's front controller, preserving the query string. Set `MUSICH_DATA_FOLDER` for the PHP worker when using a custom path, and give the app pool identity access to that directory.
+
+QuickDRY9 loads page controllers and views from `pages/` and wraps them in `masterpages/layout.php`. The sign-in form is at `/` or `/home`. Account setup and settings use `/change-password` and `/settings`. The sign-out form posts to `/signout`.
+
+## Connect Immich
+
+Create `site.json` in the data folder with your approved server URLs:
+
+```json
+{
+  "immich_servers": ["https://photos.example.com"]
+}
+```
+
+Sign in to musich, choose a server, and enter an Immich API key with `user.read` permission. **Test and save** checks the key against the Immich current-user endpoint before storing the connection. Each musich account has its own settings. Prefer HTTPS for Immich so API keys are protected in transit.
+
+## Encrypt an MP3
+
+Install [age](https://github.com/FiloSottile/age) and make it available on `PATH` or set `MUSICH_AGE_BINARY` to its executable path. Generate a dedicated key with `age-keygen -o identity.txt`, save its public recipient in musich, and keep the identity file somewhere private and backed up. The settings page also accepts SSH Ed25519 and RSA public keys supported by age.
+
+```powershell
+php tasks/encrypt_mp3.php listener@example.com track.mp3 track.mp3.age
+age --decrypt --identity identity.txt --output restored.mp3 track.mp3.age
+```
+
+Run the encryption command from a trusted machine with access to the musich data folder. It reads the account's saved public recipient, preserves the original MP3, and requires a new output filename on a filesystem with hard-link support. Keep the matching identity to decrypt the output.
+
+## Import your music
+
+Make `age`, `ffprobe`, and `ffmpeg` available on the CLI's `PATH`. Set the account's public encryption recipient in Settings. For an age identity file, `age-keygen -y identity.txt` prints the public recipient. The importer reads the saved public recipient and leaves the private identity file untouched.
+
+Use an Immich API key with `user.read`, `album.read`, `album.create`, `albumAsset.create`, `asset.upload`, and `asset.download` permissions. From the repository root:
+
+```powershell
+php tasks/import_music.php YOUR_MUSICH_EMAIL C:\web\data\source_music\music --dry-run
+php tasks/import_music.php YOUR_MUSICH_EMAIL C:\web\data\source_music\music
+```
+
+The dry run counts eligible paths and distinct hashes without contacting Immich. Both modes report and skip MP3s over 32 MB (32,000,000 bytes). An import with only oversized files keeps the existing catalog. The import uploads one PNG per distinct SHA-256 of the complete MP3 bytes to a single owned **Music** album in Immich. Changing ID3 tags changes the hash. Each PNG uses embedded cover art, nearby `cover` / `folder` / `front` artwork, or a placeholder. Its PMI chunks contain the metadata and an age-encrypted copy of the original MP3. Album art, tags, and the content hash are visible to the storage owner.
+
+Musich keeps the source-relative paths in its own JSON catalog. Multiple paths can point to the same asset. Open `/library` to browse them. Run the same source folder again to refresh the catalog. Files removed from the source disappear from the catalog after a successful import. The importer leaves the remote assets in Music.
+
+The importer verifies that Immich returns the original PNG byte for byte before marking it complete. Keep the private data folder and import journals with your backup. Temporary Immich failures get up to three automatic retries. This includes a 404 while fetching a newly uploaded original. If a run still stops, rerunning reuses the saved asset ID or the same pending PNG checksum. Source MP3s remain intact.
+
+
+The [design proposal](documents/immich_music_design_v2.md) provides context for those features. Musich keeps the CLI and web app together in this repository.
+
+## Organize and play
+
+Open the Music Library. Select Copy or Move above Folders, then drag a track or folder onto a destination. These changes apply to the virtual library and survive a reimport of the same source. Right-click a folder and select Open as album to play the tracks directly in that folder. The album player restores the active track and position after a reload. If the browser blocks autoplay, use Resume playback.
+
+Playback uses the configured Immich key to fetch the original PNG and decrypt its audio with the Musich data folder's identity.txt. The PHP worker must be able to read that identity and run age. Playback checks MUSICH_AGE_BINARY first, then bin/age.exe (Windows) or bin/age under the private data folder, then the PHP worker's PATH.

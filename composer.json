@@ -1,0 +1,10 @@
+{
+  "name": "benkucenski/musich",
+  "description": "Self-hosted music tools for Immich",
+  "type": "project",
+  "repositories": [{"type": "vcs", "url": "https://github.com/BenKucenski/QuickDRY9"}],
+  "require": {
+    "php": ">=8.4",
+    "benkucenski/quickdry9": "dev-main"
+  }
+}

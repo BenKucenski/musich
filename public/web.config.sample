@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <system.webServer>
+        <httpErrors errorMode="Custom" existingResponse="PassThrough" />
+        <rewrite>
+            <rules>
+                <rule name="Musich QuickDRY9 front controller" stopProcessing="true">
+                    <match url="^(?!index\.php$|style\.css$|library\.js$|album\.js$).*" ignoreCase="true" />
+                    <action type="Rewrite" url="index.php" appendQueryString="true" />
+                </rule>
+            </rules>
+        </rewrite>
+    </system.webServer>
+</configuration>
