@@ -5,7 +5,7 @@
 'use strict';
 
 const SHELL = 'musich-shell';
-const ASSETS = ['/library.js', '/mixer', '/style.css'];
+const ASSETS = ['/library.js', '/mixer', '/visualizer', '/style.css'];
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));

@@ -20,6 +20,8 @@ use pages\library\library;
                 <button type="button" id="start-over" class="secondary" disabled>↺ Start over</button>
                 <label class="check"><input type="checkbox" id="include-subfolders"> Include subfolders</label>
                 <button type="button" id="expand-all" class="secondary" hidden>Expand all</button>
+                <button type="button" id="car-open" class="secondary">🚗 Car mode</button>
+                <button type="button" class="secondary visual-open">✨ Visualizer</button>
                 <button type="button" id="full-screen" class="secondary" hidden>⛶ Full screen</button>
                 <button type="button" id="new-folder" class="secondary">New folder</button>
                 <button type="button" id="save-offline" class="secondary" hidden>⬇ Save offline</button>
@@ -53,6 +55,7 @@ use pages\library\library;
     <audio id="track-audio" controls preload="auto"></audio>
     <button type="button" id="next-track" class="secondary" aria-label="Next track" disabled>⏭</button>
     <button type="button" id="shuffle-toggle" class="secondary" aria-pressed="false">⤮ Shuffle</button>
+    <button type="button" id="loop-toggle" class="secondary" aria-pressed="true" title="Start the playlist again when it ends">🔁 Loop</button>
     <button type="button" id="eq-open" class="secondary" aria-pressed="false">🎚 EQ</button>
     <button type="button" id="resume-track" hidden>Resume playback</button>
 </footer>
@@ -67,11 +70,40 @@ use pages\library\library;
     </div>
     <canvas id="spectrum" width="640" height="60" aria-hidden="true"></canvas>
     <div class="bands" id="bands"></div>
+    <button type="button" class="secondary visual-open">✨ Full-screen visualizer</button>
     <section id="stem-section" hidden>
         <h2>Stems</h2>
         <div id="stem-controls"></div>
     </section>
 </dialog>
+<div class="car screen" id="car" hidden>
+    <button type="button" id="car-exit" class="secondary">✕ Exit car mode</button>
+    <div class="car-song">
+        <p id="car-album"></p>
+        <p id="car-title"></p>
+        <p id="car-artist"></p>
+    </div>
+    <progress id="car-progress" max="1" value="0" aria-label="Song position"></progress>
+    <div class="car-controls">
+        <button type="button" id="car-previous" class="secondary" aria-label="Previous track">⏮</button>
+        <button type="button" id="car-play" aria-label="Play">▶</button>
+        <button type="button" id="car-next" class="secondary" aria-label="Next track">⏭</button>
+    </div>
+    <div class="car-modes">
+        <button type="button" id="car-shuffle" class="secondary" aria-pressed="false">⤮ Shuffle</button>
+        <button type="button" id="car-loop" class="secondary" aria-pressed="true">🔁 Loop</button>
+    </div>
+</div>
+<div class="visualizer screen" id="visualizer" hidden>
+    <canvas id="visual" aria-hidden="true"></canvas>
+    <p id="visual-status" role="status"></p>
+    <div class="visual-controls">
+        <button type="button" id="visual-previous" class="secondary" aria-label="Previous visualization">‹</button>
+        <strong id="visual-name"></strong>
+        <button type="button" id="visual-next" class="secondary" aria-label="Next visualization">›</button>
+        <button type="button" id="visual-close" class="secondary" aria-label="Close visualizer">✕</button>
+    </div>
+</div>
 <div class="context-menu" id="menu" role="menu" hidden></div>
 <dialog id="dialog">
     <form method="dialog">
@@ -88,4 +120,5 @@ use pages\library\library;
 <p class="message toast" id="toast" role="status" hidden></p>
 <script defer src="/library.js"></script>
 <script defer src="/mixer"></script>
+<script defer src="/visualizer"></script>
 <?php endif ?>

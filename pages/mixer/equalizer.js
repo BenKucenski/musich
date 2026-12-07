@@ -48,10 +48,15 @@
     let sources = [];
     let startedAt = 0;
     let startedFrom = 0;
+    let visualizing = false;     // the full-screen visualizer is listening
+    let scope;                   // detailed analyser for it
+    const stemScopes = new Map();
 
-    const wanted = () => settings.eq || (stemsAllowed && settings.stemsOn);
+    const mixing = () => stemsAllowed && settings.stemsOn;
+    const needStems = () => mixing() || (stemsAllowed && visualizing);
+    const wanted = () => settings.eq || mixing() || visualizing;
     const currentHash = () => queue.items[queue.position]?.hash ?? null;
-    const usingStems = () => connected && stemsAllowed && settings.stemsOn && buffers.size > 0 && loadedHash === currentHash();
+    const usingStems = () => connected && needStems() && buffers.size > 0 && loadedHash === currentHash();
 
     /** The player is only taken over once the browser lets the context run; until then it plays as normal. */
     function connect() {
@@ -76,6 +81,9 @@
         });
         analyser = context.createAnalyser();
         analyser.fftSize = 128;
+        scope = context.createAnalyser();
+        scope.fftSize = 2048;
+        analyser.connect(scope);
         input = preamp;
         [preamp, ...filters, analyser, context.destination].reduce((from, to) => from.connect(to) && to);
         dry = context.createGain();
@@ -90,8 +98,9 @@
         if (!connected) return;
         preamp.gain.value = settings.eq ? 10 ** (settings.preamp / 20) : 1;
         filters.forEach((filter, i) => { filter.gain.value = settings.eq ? settings.bands[i] : 0; });
-        dry.gain.value = usingStems() ? 0 : 1;
-        stemBus.gain.value = audio.muted ? 0 : audio.volume;
+        // Stems loaded only for the visualizer are silent; the song itself is what's heard.
+        dry.gain.value = usingStems() && mixing() ? 0 : 1;
+        stemBus.gain.value = !mixing() || audio.muted ? 0 : audio.volume;
         for (const [name, gain] of gains) gain.gain.value = level(name);
     }
 
@@ -117,6 +126,12 @@
             source.buffer = buffer;
             gain.gain.value = level(name);
             source.connect(gain).connect(stemBus);
+            if (!stemScopes.has(name)) {
+                const tap = context.createAnalyser();
+                tap.fftSize = 2048;
+                stemScopes.set(name, tap);
+            }
+            (mixing() ? gain : source).connect(stemScopes.get(name));
             source.start(0, startedFrom);
             sources.push(source);
             gains.set(name, gain);
@@ -204,7 +219,7 @@
     async function loadStems() {
         const hash = currentHash();
         const state = known.get(hash);
-        if (!connected || !settings.stemsOn || state?.state !== 'done' || loadedHash === hash || loadingHash === hash) return;
+        if (!connected || !needStems() || state?.state !== 'done' || loadedHash === hash || loadingHash === hash) return;
         loadingHash = hash;
         stopStems();
         buffers = new Map();     // free the previous song before decoding the next
@@ -270,18 +285,36 @@
                 settings.bands[i], value => setBand(() => { settings.bands[i] = value; }), true, decibels)));
     }
 
+    function dropStems() {
+        stopStems();
+        buffers = new Map();
+        loadedHash = null;
+    }
+
+    window.mixerVisualize = on => {
+        visualizing = on;
+        if (on) {
+            connect();
+            void refreshStems();
+            void loadStems();
+        } else if (!mixing()) {
+            dropStems();
+            apply();
+        }
+    };
+    /** What the visualizer draws from; null until the browser lets audio be analysed. */
+    window.mixerTap = () => connected ? {mix: scope, stems: usingStems() ? stemScopes : new Map()} : null;
+
     function setStemsOn(on) {
         settings.stemsOn = on;
         remember();
         if (on) {
             connect();
             void loadStems();
-        } else {
-            stopStems();
-            buffers = new Map();
-            loadedHash = null;
+        } else if (!visualizing) {
+            dropStems();
         }
-        apply();
+        startStems();
         renderStems();
         $('#eq-open').ariaPressed = on || settings.eq;
     }

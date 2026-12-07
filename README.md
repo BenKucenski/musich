@@ -67,18 +67,24 @@ The importer verifies that Immich returns the original PNG byte for byte before 
 
 The [design proposal](documents/immich_music_design_v2.md) provides context for those features. Musich keeps the CLI and web app together in this repository.
 
+## Car mode and visualizer
+
+**Options → 🚗 Car mode** shows the song in large type with big previous, play/pause, and next buttons, and keeps the screen on. A reload comes back to it. The album (or the folder name, if the song has no album tag) and title are sent together as the song title, which is what a car display receives over Bluetooth.
+
+**✨ Visualizer** (under **Options** and in **EQ**) fills the screen: spectrum bars, oscilloscope, tunnel, starburst, starfield, hippy mode, and stems. If the song has been split, the stems drive it. **Hippy mode** needs stems: the vocals grow the flowers, the bass swirls the picture, the drums send out rainbow rings, and the other instruments draw a kaleidoscope. It is not for use while driving: while it is open the browser is asked for your location, and movement switches to car mode and keeps the visualizer off for two minutes. If location is denied or unavailable, musich cannot detect movement and only warns you. Location, and keeping the screen on, need HTTPS. Your location stays on the device.
+
 ## Organize and play
 
 **Include subfolders**, **Start over**, **Expand all**, **New folder**, offline saving, and **Drag to** are under **Options**. On a phone, 📁 opens the folder tree, and **Options → Full screen** hides the browser bars (not available on iPhone). A reload or visiting Settings leaves full screen.
 
 The Library page is a folder tree beside the open folder's track list, with the player below. Browsing, searching, and organizing keep the music playing.
 
-- **Play:** press a song's play button or double-click it. **Play** and **Shuffle play** start the open folder, and a folder's own play button starts that folder. **Include subfolders** chooses whether the folders below are played too.
+- **Play:** press a song's play button or double-click it. **Play** and **Shuffle play** start the open folder, and a folder's own play button starts that folder. **Include subfolders** chooses whether the folders below are played too; the playlist then covers the whole open folder, even when you start from a song inside one of them. While the open folder holds the current song, **Play** reads **Pause**, **Resume**, or **Loading…**. A shuffled playlist keeps its order (also after a reload) until you press **Shuffle play** again. **🔁 Loop** in the player (on by default) starts the playlist again when it ends, shuffled or in order; turn it off to stop there.
 - **Expand:** the ▸ beside a folder shows its contents in the list, and **Expand all** opens every folder below the current one.
 - **Select:** click, Ctrl-click, or Shift-click. Use **Copy to…**, **Move to…**, the right-click menu, or drag onto a folder in the tree, list, or path. The **Drag to** setting picks copy or move; hold Ctrl to copy or Shift to move.
 - **Folders:** create, rename (F2), copy, move, and remove them. Remove only takes away extra copies and empty folders, so a song never drops out of the library.
 
-These changes apply to the virtual library and survive a reimport of the same source. After a reload the player carries on from the same song and position, and **▶ Play** on the folder you were playing resumes it; **↺ Start over** begins again. Browsers often block autoplay until you click the page. To avoid that, allow sound for the site in the browser's site settings.
+These changes apply to the virtual library and survive a reimport of the same source. After a reload the player carries on from the same song and position, and **▶ Resume** on the folder you were playing picks it up; **↺ Start over** begins again. Browsers often block autoplay until you click the page. To avoid that, allow sound for the site in the browser's site settings.
 
 ## Stay signed in and listen offline
 

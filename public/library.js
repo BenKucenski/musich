@@ -46,6 +46,7 @@ const expanded = new Set(load('expanded', []));
 const listOpen = new Set(load('list-open', []));   // folders expanded in the list
 subfolders.checked = load('subfolders', true) === true;
 let shuffle = load('shuffle', false) === true;
+let loop = load('loop', true) === true;
 if (load('drag', 'copy') === 'move') $('input[name="drag-mode"][value="move"]').checked = true;
 
 // ---- library data ----------------------------------------------------
@@ -141,7 +142,7 @@ async function keepShell() {
     try {
         await navigator.serviceWorker.register('/sw');
         const cache = await caches.open('musich-shell');
-        for (const url of ['/library', '/library.js', '/mixer', '/style.css']) {
+        for (const url of ['/library', '/library.js', '/mixer', '/visualizer', '/style.css']) {
             const response = await fetch(url);
             if (response.ok && !response.redirected) await cache.put(url, response);
         }
@@ -773,10 +774,18 @@ function startQueue(items, source, deep, start = null) {
     void loadTrack(Math.max(0, items.findIndex(item => item.path === start)));
 }
 
-/** Play carries on when this folder is what was playing (or, if paused, holds it). */
+/** The queue is kept with its order, so a shuffle survives a refresh until reshuffled. */
+function saveQueue() {
+    store('queue', {source: queue.source, deep: queue.deep, paths: queue.items.map(item => item.path)});
+}
+
+const isQueued = (folder, deep) => queue.source === folder && queue.deep === deep;
+
+/** Play carries on when the current song is one this folder would play. */
 function canResume(folder) {
-    return Boolean(queue.items[queue.position]) && !finished && queue.source !== null
-        && (queue.source === folder || (audio.paused && within(queue.source, folder)));
+    const playing = queue.items[queue.position];
+    return Boolean(playing) && !finished
+        && (subfolders.checked ? within(playing.path, folder) : parentOf(playing.path) === folder);
 }
 
 function resume() {
@@ -785,27 +794,47 @@ function resume() {
     else if (audio.paused) void playAudio();
 }
 
+/** Carries on with the current song, with the rest of this folder's songs around it. */
+function resumeIn(folder) {
+    const playing = queue.items[queue.position];
+    const deep = subfolders.checked;
+    if (queue.source !== null && !isQueued(folder, deep)) {
+        const items = ordered(folderQueue(folder, deep, playing.path), playing.path);
+        const position = items.findIndex(item => item.path === playing.path);
+        items[position] = playing;
+        Object.assign(queue, {items, position, source: folder, deep});
+        updatePlayer();
+        renderTree();
+        savePosition(true);
+    }
+    resume();
+}
+
 /** random: true shuffles afresh; fromStart skips picking up where it left off. */
 function playFolder(folder, random, fromStart = false) {
+    const deep = subfolders.checked;
     if (random !== true && !fromStart && canResume(folder)) {
-        resume();
+        resumeIn(folder);
         return;
     }
     if (random !== undefined) setShuffle(random);
-    startQueue(folderQueue(folder, subfolders.checked), folder, subfolders.checked);
+    if (fromStart && isQueued(folder, deep)) void loadTrack(0);
+    else startQueue(folderQueue(folder, deep), folder, deep);
 }
 
 function playFrom(path) {
     if (queue.items[queue.position]?.path === path) {
-        if (loading) wantsPlayback = true;
-        else if (!ready) void loadTrack(queue.position, restoreTime);
-        else if (audio.paused) void playAudio();
+        if (loading || !ready || audio.paused) resume();
         else audio.pause();
     } else if (search) {
         startQueue(visible().map(p => entry(trackAt.get(p))), null, false, path);
     } else {
-        const folder = parentOf(path);
-        startQueue(folderQueue(folder, subfolders.checked, path), folder, subfolders.checked, path);
+        // With subfolders included, the open folder is the playlist, so it carries on past the song's own folder.
+        const deep = subfolders.checked;
+        const folder = deep && within(path, current) ? current : parentOf(path);
+        const at = queue.items.findIndex(item => item.path === path);
+        if (at > -1 && isQueued(folder, deep)) void loadTrack(at);
+        else startQueue(folderQueue(folder, deep, path), folder, deep, path);
     }
 }
 
@@ -873,6 +902,16 @@ const STATES = {
     failed: {text: 'Could not load', action: 'Try again'}
 };
 
+/** Whether the main button works the current song, rather than starting what's on screen. */
+function controlsPlayer() {
+    const playing = queue.items[queue.position];
+    if (!search) return canResume(current);
+    return Boolean(playing) && !finished && queue.source === null && visible().includes(playing.path);
+}
+
+/** The album tag, or else the folder the song is in. */
+const albumOf = path => trackAt.get(path)?.album || nameOf(parentOf(path));
+
 /** Marks the current song in the list and the player bar. */
 function showState() {
     const playing = queue.items[queue.position];
@@ -886,9 +925,10 @@ function showState() {
         toggle.title = mine ? STATES[state].action : 'Play';
         toggle.ariaLabel = toggle.title;
     }
-    const resumable = !search && canResume(current);
-    $('#play-folder').textContent = resumable && audio.paused ? '▶ Resume' : '▶ Play';
-    $('#start-over').disabled = !resumable;
+    const main = !controlsPlayer() ? '▶ Play' : state === 'loading' ? 'Loading…' : state === 'playing' ? '⏸ Pause' : '▶ Resume';
+    $('#play-folder').textContent = main;
+    $('#start-over').disabled = search !== '' || !canResume(current);
+    document.dispatchEvent(new Event('playerchange'));
     const bar = $('#play-state');
     bar.hidden = state === '';
     if (state === '') return;
@@ -902,15 +942,20 @@ function updatePlayer() {
     if (!playing) return;
     const track = trackAt.get(playing.path);
     const title = track?.title ?? nameOf(playing.path);
+    const album = albumOf(playing.path);
+    // Car displays often show only the title line, so the album goes in it as well.
+    const heading = album ? `${album} - ${title}` : title;
+    document.title = `${heading} · musich`;
     $('#now-playing').textContent = track?.artist ? `${title} · ${track.artist}` : title;
     const source = $('#queue-source');
     source.hidden = false;
     source.textContent = `${queue.position + 1} of ${queue.items.length}`
         + (queue.source === null ? '' : ` in ${label(queue.source)}${queue.deep ? ' and subfolders' : ''}`);
-    $('#previous-track').disabled = queue.position <= 0;
-    $('#next-track').disabled = queue.position >= queue.items.length - 1;
+    $('#previous-track').disabled = !loop && queue.position <= 0;
+    $('#next-track').disabled = !loop && queue.position >= queue.items.length - 1;
+    saveQueue();
     if ('mediaSession' in navigator) {
-        navigator.mediaSession.metadata = new MediaMetadata({title, artist: track?.artist ?? '', album: track?.album ?? ''});
+        navigator.mediaSession.metadata = new MediaMetadata({title: heading, artist: track?.artist ?? '', album});
     }
     markRows();
 }
@@ -993,18 +1038,28 @@ async function loadTrack(position, time = 0, shouldPlay = true, auto = false) {
         if (pending.signal.aborted) return;
         loading = false;
         showState();
-        const later = auto ? queue.items.findIndex((item, i) => i > position && saved.has(item.hash)) : -1;
+        saved.delete(queue.items[position].hash);   // so a looping queue doesn't retry it forever
+        const after = queue.items.map((_, i) => around(position + 1 + i)).filter(i => i < queue.items.length);
+        const later = auto ? after.find(i => saved.has(queue.items[i].hash)) ?? -1 : -1;
         if (later > -1) void loadTrack(later, 0, shouldPlay, true);
         else toast('Could not load this song. Press its play button to try again.', true);
     }
 }
 
-const previous = () => void loadTrack(queue.position - 1);
-const next = () => void loadTrack(queue.position + 1, 0, true, true);
+/** With Loop on the queue goes round and round; otherwise it stops at its ends. */
+const around = position => loop && queue.items.length ? (position + queue.items.length) % queue.items.length : position;
+const previous = () => void loadTrack(around(queue.position - 1));
+const next = () => void loadTrack(around(queue.position + 1), 0, true, true);
 $('#previous-track').addEventListener('click', previous);
 $('#next-track').addEventListener('click', next);
 $('#resume-track').addEventListener('click', () => void playAudio());
 $('#shuffle-toggle').addEventListener('click', () => setShuffle(!shuffle));
+$('#loop-toggle').addEventListener('click', () => {
+    loop = !loop;
+    store('loop', loop);
+    $('#loop-toggle').ariaPressed = loop;
+    updatePlayer();
+});
 $('#queue-source').addEventListener('click', () => {
     const playing = queue.items[queue.position];
     if (trackAt.has(playing.path)) openFolder(parentOf(playing.path));
@@ -1012,6 +1067,8 @@ $('#queue-source').addEventListener('click', () => {
 if ('mediaSession' in navigator) {
     navigator.mediaSession.setActionHandler('previoustrack', previous);
     navigator.mediaSession.setActionHandler('nexttrack', next);
+    navigator.mediaSession.setActionHandler('play', resume);
+    navigator.mediaSession.setActionHandler('pause', () => audio.pause());
 }
 audio.addEventListener('play', () => {
     wantsPlayback = true;
@@ -1027,7 +1084,7 @@ audio.addEventListener('pause', () => {
 audio.addEventListener('timeupdate', () => savePosition());
 audio.addEventListener('seeked', () => savePosition(true));
 audio.addEventListener('ended', () => {
-    if (queue.position + 1 < queue.items.length) {
+    if (loop || queue.position + 1 < queue.items.length) {
         next();
     } else {
         wantsPlayback = false;
@@ -1036,7 +1093,7 @@ audio.addEventListener('ended', () => {
         savePosition(true);
     }
 });
-for (const name of ['playing', 'pause', 'ended']) audio.addEventListener(name, showState);
+for (const name of ['play', 'playing', 'pause', 'ended']) audio.addEventListener(name, showState);
 addEventListener('pagehide', () => savePosition(true));
 
 // ---- tree width ------------------------------------------------------
@@ -1122,7 +1179,12 @@ function playOpen(random) {
     }
 }
 
-$('#play-folder').addEventListener('click', () => playOpen(false));
+$('#play-folder').addEventListener('click', () => {
+    if (!controlsPlayer()) playOpen(false);
+    else if (!loading && ready && !audio.paused) audio.pause();
+    else if (search) resume();
+    else resumeIn(current);
+});
 $('#shuffle-folder').addEventListener('click', () => playOpen(true));
 $('#expand-all').addEventListener('click', () => {
     const below = foldersUnder(current);
@@ -1168,17 +1230,32 @@ $('#clear-offline').addEventListener('click', async () => {
 // ---- start -----------------------------------------------------------
 index(JSON.parse($('#library-data').textContent));
 $('#shuffle-toggle').ariaPressed = shuffle;
+$('#loop-toggle').ariaPressed = loop;
 const last = load('playback', null);
 openFolder(folderFromUrl() ?? last?.folder ?? '', false);
 if (last && trackAt.get(last.path)?.hash === last.hash) {
-    const deep = last.deep === true;
+    const kept = load('queue', null);
+    let deep = last.deep === true;
     let source = folders.has(last.folder) ? last.folder : parentOf(last.path);
-    let items = folderQueue(source, deep, last.path);
-    if (!items.some(item => item.path === last.path)) {
-        source = parentOf(last.path);
+    let items;
+    if (kept?.paths?.includes(last.path)) {
+        // The same songs in the same order; any added to the folder since go on the end.
+        deep = kept.deep === true;
+        source = folders.has(kept.source) ? kept.source : null;
+        items = kept.paths.filter(path => trackAt.has(path)).map(path => entry(trackAt.get(path)));
+        if (source !== null) {
+            const have = new Set(items.map(item => deep ? item.hash : item.path));
+            const added = folderQueue(source, deep).filter(item => !have.has(deep ? item.hash : item.path));
+            items = items.concat(shuffle ? shuffled(added) : added);
+        }
+    } else {
         items = folderQueue(source, deep, last.path);
+        if (!items.some(item => item.path === last.path)) {
+            source = parentOf(last.path);
+            items = folderQueue(source, deep, last.path);
+        }
+        items = ordered(items, last.path);
     }
-    items = ordered(items, last.path);
     Object.assign(queue, {items, source, deep});
     void loadTrack(items.findIndex(item => item.path === last.path),
         Number.isFinite(last.time) ? Math.max(0, last.time) : 0, last.finished !== true);

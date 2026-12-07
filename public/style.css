@@ -77,7 +77,7 @@ input[type="checkbox"], input[type="radio"] { display: inline; width: auto; marg
 dialog { width: min(26rem, calc(100% - 2rem)); background: #1e1c29; color: inherit; border: 1px solid #666078; border-radius: .75rem; padding: 1.25rem; }
 dialog::backdrop { background: #0009; }
 dialog .actions { justify-content: flex-end; }
-.toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 20; width: max-content; max-width: calc(100% - 2rem); margin: 0; }
+.toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 40; width: max-content; max-width: calc(100% - 2rem); margin: 0; }
 .toast.error { background: #3b2837; }
 .player { border-top: 1px solid #666078; background: #1e1c29; padding: .5rem .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
 .now { flex: 1 1 12rem; min-width: 0; }
@@ -136,6 +136,34 @@ dialog .actions { justify-content: flex-end; }
 .mixer input.vertical { writing-mode: vertical-lr; direction: rtl; width: 1.6rem; height: 8rem; touch-action: none; }
 .stem { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 3rem; align-items: center; gap: .5rem; margin: .35rem 0; font-weight: 500; }
 .stem output { text-align: right; font-size: .8rem; }
+.screen { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: #000; }
+.screen[hidden] { display: none; }
+.car { gap: 1rem; padding: 1rem; color: #fff; }
+.car > #car-exit { align-self: flex-end; }
+.car-song { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; text-align: center; overflow-wrap: anywhere; }
+.car-song p { margin: .25rem 0; }
+#car-album, #car-artist { font-size: clamp(1.1rem, 5vmin, 2rem); color: #bbb6cb; }
+#car-title { font-size: clamp(1.8rem, 9vmin, 4rem); font-weight: 750; line-height: 1.15; }
+.car progress { width: 100%; height: .6rem; accent-color: #c9bcff; }
+.car-controls, .car-modes { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: .75rem; }
+.car-modes { grid-template-columns: 1fr 1fr; }
+.app .car-controls button { height: 28vmin; min-height: 5rem; font-size: 12vmin; padding: 0; }
+.app .car-modes button { min-height: 4rem; font-size: 1.2rem; }
+@media (max-height: 520px) {
+    .car { gap: .4rem; padding: .5rem; }
+    .car > #car-exit { position: absolute; top: .5rem; right: .5rem; }
+    .car-song p { margin: 0; }
+    #car-album, #car-artist { font-size: 1rem; }
+    #car-title { font-size: 1.6rem; }
+    .app .car-controls button { height: 5rem; font-size: 2.5rem; }
+    .app .car-modes button { min-height: 2.75rem; font-size: 1rem; }
+}
+.visualizer canvas { width: 100%; height: 100%; }
+#visual-status { position: absolute; top: 45%; width: 100%; text-align: center; }
+.visual-controls { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .75rem; white-space: nowrap; padding: .5rem .75rem; background: #1e1c29cc; border-radius: .75rem; transition: opacity .4s; }
+.visualizer.idle { cursor: none; }
+.visualizer.idle .visual-controls { opacity: 0; }
+.mixer > .visual-open { margin-top: .75rem; }
 pre { overflow: auto; background: #14131d; padding: .6rem; border-radius: .35rem; font-size: .8rem; }
 summary { cursor: pointer; margin-top: 1rem; }
 
@@ -158,11 +186,11 @@ summary { cursor: pointer; margin-top: 1rem; }
     .row { grid-template-columns: 2.75rem minmax(0, 1fr) 3rem 2.4rem; min-height: 3rem; padding: .25rem .4rem; }
     .row .number, .row .artist { display: none; }
     .app .row button:first-child { min-height: 2.5rem; }
-    .player { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; padding: .5rem; }
+    .player { display: grid; grid-template-columns: repeat(2, minmax(0, .7fr)) minmax(0, 1.4fr) repeat(2, minmax(0, 1.1fr)); gap: .4rem; padding: .5rem; }
     .now, .player audio, #resume-track { grid-column: 1 / -1; }
     .now { order: -2; }
     .player audio { order: -1; width: 100%; }
-    .app .player > button { min-height: 3rem; white-space: nowrap; padding-inline: .25rem; }
+    .app .player > button { min-height: 3rem; white-space: nowrap; padding-inline: .25rem; font-size: .85rem; }
     .selection-bar { gap: .35rem; }
     .toast { bottom: 12rem; }
     .mixer { inset: auto 0 0 0; width: 100%; max-width: 100%; max-height: 85dvh; border-radius: .75rem .75rem 0 0; }
