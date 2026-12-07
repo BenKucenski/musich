@@ -14,4 +14,4 @@
     </div>
     <button>Set password</button>
 </form>
-<script defer src="/reveal"></script>
+<script defer src="/reveal?v=<?= JS_VERSION ?>"></script>

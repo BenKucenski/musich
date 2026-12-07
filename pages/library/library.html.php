@@ -121,7 +121,7 @@ use pages\library\library;
     </form>
 </dialog>
 <p class="message toast" id="toast" role="status" hidden></p>
-<script defer src="/library.js"></script>
-<script defer src="/mixer"></script>
-<script defer src="/visualizer"></script>
+<script defer src="/library.js?v=<?= JS_VERSION ?>"></script>
+<script defer src="/mixer?v=<?= JS_VERSION ?>"></script>
+<script defer src="/visualizer?v=<?= JS_VERSION ?>"></script>
 <?php endif ?>

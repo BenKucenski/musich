@@ -10,4 +10,4 @@
     <label class="check"><input type="checkbox" name="remember" value="1"> Stay signed in on this device</label>
     <button>Sign in</button>
 </form>
-<script defer src="/reveal"></script>
+<script defer src="/reveal?v=<?= JS_VERSION ?>"></script>

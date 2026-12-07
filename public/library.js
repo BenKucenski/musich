@@ -143,7 +143,7 @@ async function keepShell() {
         await navigator.serviceWorker.register('/sw');
         const cache = await caches.open('musich-shell');
         for (const url of ['/library', '/library.js', '/mixer', '/visualizer', '/style.css']) {
-            const response = await fetch(url);
+            const response = await fetch(url, {cache: 'reload'});
             if (response.ok && !response.redirected) await cache.put(url, response);
         }
     } catch {

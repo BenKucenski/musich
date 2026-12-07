@@ -106,6 +106,10 @@ Splitting sends the decrypted song to the StemDeck server. Stems are stored unen
 
 Playback uses the configured Immich key to fetch the original PNG and decrypt its audio with the Musich data folder's identity.txt. The PHP worker must be able to read that identity and run age. Playback checks MUSICH_AGE_BINARY first, then bin/age.exe (Windows) or bin/age under the private data folder, then the PHP worker's PATH.
 
+## Changing scripts or styles
+
+Raise `JS_VERSION` in `app/bootstrap.php` whenever a script or stylesheet changes, so browsers and installed apps load the new copy.
+
 ## Tests
 
 The playlist and resume behavior has tests in `tests/`. They need Node.js 20 or later and no packages:

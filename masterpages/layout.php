@@ -18,7 +18,7 @@ $app = $this->CurrentPage === '/library';
     <link rel="manifest" href="/manifest">
     <link rel="icon" href="/icon" type="image/svg+xml">
     <title><?= h($title) ?> · musich</title>
-    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/style.css?v=<?= JS_VERSION ?>">
 </head>
 <body<?= $app ? ' class="app"' : '' ?>>
 <header class="masthead">
