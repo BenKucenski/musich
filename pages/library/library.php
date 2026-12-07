@@ -6,14 +6,14 @@ namespace pages\library;
 use InvalidArgumentException;
 use Musich\CurrentUser;
 use Musich\Page;
+use Musich\Settings;
 use Musich\VirtualFolders;
 
 final class library extends Page
 {
-    public static string $Folder = '';
-    public static array $Folders = [];
-    public static array $Tracks = [];
-    public static bool $Imported = false;
+    public static array $Data = [];
+    public static string $Account = '';
+    public static array $Player = [];
 
     public static function Init(): void
     {
@@ -26,35 +26,40 @@ final class library extends Page
 
     public static function Get(): void
     {
-        $catalog = VirtualFolders::catalog(CurrentUser::account()->Email);
-        if (!$catalog) {
-            return;
-        }
-        self::$Imported = true;
-        self::$Folders = VirtualFolders::folders($catalog);
-        self::$Folder = is_string($_GET['folder'] ?? null) ? $_GET['folder'] : '';
-        if (!isset(self::$Folders[self::$Folder])) {
-            http_response_code(404);
-            self::$Error = 'Folder not found.';
-            self::$Folder = '';
-        }
-        self::$Tracks = VirtualFolders::tracks($catalog, self::$Folder);
+        $email = CurrentUser::account()->Email;
+        self::$Account = hash('sha256', $email);
+        self::$Data = self::data($email);
+        self::$Player = Settings::player($email);
     }
 
+    /** Changes come from library.js, which stays on the page so the music keeps playing. */
     public static function Post(): void
     {
+        $email = CurrentUser::account()->Email;
+        $response = [];
         try {
-            $action = self::field('action');
-            VirtualFolders::edit(CurrentUser::account()->Email, $action, self::field('source'), self::field('destination'), trim(self::field('name')));
-            $_SESSION['notice'] = match ($action) {
-                'create' => 'Folder created.',
-                'move' => 'Item moved.',
-                default => 'Item copied.',
-            };
-            self::redirect('/library?folder=' . rawurlencode(self::field('destination')));
+            $items = $_POST['items'] ?? [];
+            VirtualFolders::edit($email, self::field('action'), is_array($items) ? array_values($items) : [],
+                self::field('destination'), trim(self::field('name')));
         } catch (InvalidArgumentException $e) {
-            self::$Error = $e->getMessage();
-            self::Get();
+            http_response_code(422);
+            $response['error'] = $e->getMessage();
         }
+        $response['library'] = self::data($email);
+        header('Content-Type: application/json');
+        echo json_encode($response, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+        exit;
+    }
+
+    private static function data(string $email): array
+    {
+        $catalog = VirtualFolders::catalog($email);
+        if (!$catalog) {
+            return [];
+        }
+        return [
+            'folders' => array_map('strval', array_keys(VirtualFolders::folders($catalog))),
+            'tracks' => VirtualFolders::tracks($catalog),
+        ];
     }
 }

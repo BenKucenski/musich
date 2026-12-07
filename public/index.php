@@ -13,13 +13,13 @@ if (str_starts_with($_SERVER['SERVER_SOFTWARE'] ?? '', 'Microsoft-IIS/')
 $uri = $_SERVER['REQUEST_URI'] ?? '/';
 $path = explode('?', $uri, 2)[0];
 
-if (PHP_SAPI === 'cli-server' && in_array($path, ['/style.css', '/library.js', '/album.js'], true)) {
+if (PHP_SAPI === 'cli-server' && in_array($path, ['/style.css', '/library.js'], true)) {
     return false;
 }
 
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
-header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; media-src blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; media-src blob:; worker-src 'self'; manifest-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 header('Referrer-Policy: no-referrer');
 
 function h(string $value): string
@@ -71,9 +71,9 @@ try {
     RateLimit::$Folder = DataFolder::Folder('rate-limit');
     unset($_REQUEST['verb'], $_REQUEST['export']);
     $web = new Web();
-    $web->Init('/home', '/settings', $projectRoot);
+    $web->Init('/home', '/library', $projectRoot);
     $web->SignInPage = '/home';
-    $web->ProtectedPaths = array_merge($web->ProtectedPaths, ['/settings', '/library', '/album', '/audio', '/change_password', '/signout']);
+    $web->ProtectedPaths = array_merge($web->ProtectedPaths, ['/settings', '/library', '/audio', '/change_password', '/signout']);
     $web->SetSignedInCheck(static fn (): bool => CurrentUser::account() !== null);
     $web->RequireCSRFToken = true;
     if ($web->ControllerFile === null) {

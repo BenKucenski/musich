@@ -35,7 +35,7 @@ final class home extends Page
             return;
         }
         RateLimit::Clear('login-email', $email);
-        CurrentUser::signIn($account);
+        CurrentUser::signIn($account, self::field('remember') === '1');
         self::redirect(CurrentUser::landingPage($account));
     }
 }

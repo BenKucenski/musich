@@ -5,8 +5,19 @@ use QuickDRY\Web\Csrf;
 $settings = settings::$Settings;
 $servers = settings::$Servers;
 ?>
-<p><a href="/library">Browse music library</a></p>
 <div class="grid">
+    <section class="panel">
+        <h2>Player</h2>
+        <form method="post" action="/settings">
+            <?= Csrf::HiddenInput() ?>
+            <label>Days to stay signed in <input type="number" name="login_days" min="1" max="400" required value="<?= settings::$Player['login_days'] ?>"></label>
+            <p class="help">Applies when you tick <strong>Stay signed in on this device</strong> at sign-in.</p>
+            <label>Days to keep saved songs <input type="number" name="keep_days" min="1" max="3650" required value="<?= settings::$Player['keep_days'] ?>"></label>
+            <label class="check"><input type="checkbox" name="keep_played" value="1" <?= settings::$Player['keep_played'] ? 'checked' : '' ?>> Keep every song I play for offline listening</label>
+            <p class="help">Saved songs are decrypted copies in the browser. Offline listening needs HTTPS.</p>
+            <button name="action" value="player">Save player options</button>
+        </form>
+    </section>
     <section class="panel">
         <h2>Immich connection</h2>
         <?php if (isset($settings['immich'])): ?>

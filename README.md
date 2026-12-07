@@ -20,7 +20,7 @@ Use `public/` as the document root. Set `MUSICH_DATA_FOLDER` to the same pre-exi
 
 ## IIS and routing
 
-Point the IIS website at the repository's `public/` directory. Enable the IIS URL Rewrite module and configure PHP FastCGI for the site. The included `public/web.config` serves the stylesheet and player scripts directly and rewrites page requests to QuickDRY9's front controller, preserving the query string. Set `MUSICH_DATA_FOLDER` for the PHP worker when using a custom path, and give the app pool identity access to that directory.
+Point the IIS website at the repository's `public/` directory. Enable the IIS URL Rewrite module and configure PHP FastCGI for the site. The included `public/web.config` serves the stylesheet and library script directly and rewrites page requests to QuickDRY9's front controller, preserving the query string. Set `MUSICH_DATA_FOLDER` for the PHP worker when using a custom path, and give the app pool identity access to that directory.
 
 QuickDRY9 loads page controllers and views from `pages/` and wraps them in `masterpages/layout.php`. The sign-in form is at `/` or `/home`. Account setup and settings use `/change-password` and `/settings`. The sign-out form posts to `/signout`.
 
@@ -69,6 +69,21 @@ The [design proposal](documents/immich_music_design_v2.md) provides context for 
 
 ## Organize and play
 
-Open the Music Library. Select Copy or Move above Folders, then drag a track or folder onto a destination. These changes apply to the virtual library and survive a reimport of the same source. Right-click a folder and select Open as album to play the tracks directly in that folder. The album player restores the active track and position after a reload. If the browser blocks autoplay, use Resume playback.
+The Library page is a folder tree beside the open folder's track list, with the player below. Browsing, searching, and organizing keep the music playing.
+
+- **Play:** press a song's play button or double-click it. **Play** and **Shuffle play** start the open folder, and a folder's own play button starts that folder. **Include subfolders** chooses whether the folders below are played too.
+- **Expand:** the ▸ beside a folder shows its contents in the list, and **Expand all** opens every folder below the current one.
+- **Select:** click, Ctrl-click, or Shift-click. Use **Copy to…**, **Move to…**, the right-click menu, or drag onto a folder in the tree, list, or path. The **Drag to** setting picks copy or move; hold Ctrl to copy or Shift to move.
+- **Folders:** create, rename (F2), copy, move, and remove them. Remove only takes away extra copies and empty folders, so a song never drops out of the library.
+
+These changes apply to the virtual library and survive a reimport of the same source. After a reload the player carries on from the same song and position, and **▶ Play** on the folder you were playing resumes it; **↺ Start over** begins again. Browsers often block autoplay until you click the page. To avoid that, allow sound for the site in the browser's site settings.
+
+## Stay signed in and listen offline
+
+Tick **Stay signed in on this device** when signing in. It lasts 90 days unless you choose another length under **Settings → Player**. Signing out or changing the password ends it.
+
+Under **Settings → Player**, choose how long saved songs are kept (30 days by default) and whether every song you play is saved. On the Library page, **Save offline** downloads the selection or the open folder (with **Include subfolders**, everything under it). Saved songs show ⬇ and play without a connection; saving them again restarts their time. Open the library once while connected, then bookmark it or add it to the home screen. Signing out removes the saved songs.
+
+This needs a browser with service workers on the player, such as an Android music player, and HTTPS (or localhost). Players that only take files over USB can't use it. Saved songs are decrypted copies held in the browser, so only turn this on for devices you trust.
 
 Playback uses the configured Immich key to fetch the original PNG and decrypt its audio with the Musich data folder's identity.txt. The PHP worker must be able to read that identity and run age. Playback checks MUSICH_AGE_BINARY first, then bin/age.exe (Windows) or bin/age under the private data folder, then the PHP worker's PATH.

@@ -14,6 +14,7 @@ final class settings extends Page
     private static string $file;
     public static array $Settings = [];
     public static array $Servers = [];
+    public static array $Player = [];
 
     public static function Init(): void
     {
@@ -26,12 +27,13 @@ final class settings extends Page
         self::$file = UserSettings::forUser($account->Email);
         self::$Settings = UserSettings::read(self::$file);
         self::$Servers = UserSettings::serverOptions();
+        self::$Player = UserSettings::player($account->Email);
     }
 
     public static function Post(): void
     {
         $action = self::field('action');
-        if (!in_array($action, ['immich', 'test', 'disconnect', 'encryption'], true)) {
+        if (!in_array($action, ['immich', 'test', 'disconnect', 'encryption', 'player'], true)) {
             http_response_code(403);
             self::$Error = 'This action is unavailable.';
             return;
@@ -47,6 +49,12 @@ final class settings extends Page
                 if ($action === 'disconnect') {
                     unset($settings['immich']);
                     $notice = 'Immich settings cleared.';
+                } elseif ($action === 'player') {
+                    // Browsers drop cookies after 400 days.
+                    $settings['login_days'] = self::days('login_days', 400);
+                    $settings['keep_days'] = self::days('keep_days', 3650);
+                    $settings['keep_played'] = self::field('keep_played') === '1';
+                    $notice = 'Player options saved.';
                 } elseif ($action === 'encryption') {
                     $recipient = trim(self::field('recipient'));
                     if ($recipient !== '' && !UserSettings::validRecipient($recipient)) {
@@ -84,7 +92,20 @@ final class settings extends Page
             self::$Error = $e->getMessage();
             return;
         }
+        // A device that is already staying signed in takes the new length right away.
+        if ($action === 'player' && CurrentUser::isRemembered()) {
+            CurrentUser::signIn(CurrentUser::account(), true);
+        }
         $_SESSION['notice'] = $notice;
         self::redirect('/settings');
+    }
+
+    private static function days(string $name, int $max): int
+    {
+        $days = filter_var(self::field($name), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => $max]]);
+        if ($days === false) {
+            throw new InvalidArgumentException("Enter a number of days from 1 to $max.");
+        }
+        return $days;
     }
 }

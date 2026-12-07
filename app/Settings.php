@@ -40,6 +40,17 @@ final class Settings
         }
     }
 
+    /** How this account's player behaves, with defaults for whatever hasn't been chosen. */
+    public static function player(string $email): array
+    {
+        $settings = self::read(self::forUser($email));
+        return [
+            'login_days' => (int) ($settings['login_days'] ?? 90),
+            'keep_days' => (int) ($settings['keep_days'] ?? 30),
+            'keep_played' => (bool) ($settings['keep_played'] ?? false),
+        ];
+    }
+
     public static function serverOptions(): array
     {
         $options = [];

@@ -29,7 +29,7 @@ final class change_password extends Page
             self::$Error = $e->getMessage();
             return;
         }
-        CurrentUser::signIn($updated);
+        CurrentUser::signIn($updated, CurrentUser::isRemembered());
         self::redirect('/settings');
     }
 }
