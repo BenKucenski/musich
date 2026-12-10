@@ -95,6 +95,25 @@ final readonly class ImmichMusic
         throw new RuntimeException('Immich did not confirm that the asset was added to Music.');
     }
 
+    /** Marks the first line of an asset description that lists a song's paths. The Windows app reads it. */
+    public const PATHS_MARKER = 'musich-paths';
+
+    /**
+     * Records where a song sat in the imported folder, as the asset's description:
+     * "musich-paths" and then one relative path per line (a song can be in several places).
+     */
+    public function describe(string $asset, array $paths): void
+    {
+        $paths = array_values(array_unique(array_map('strval', $paths)));
+        sort($paths, SORT_STRING);
+        $this->request('PUT', '/assets/' . self::id($asset), ['description' => self::pathsText($paths)]);
+    }
+
+    public static function pathsText(array $paths): string
+    {
+        return implode("\n", [self::PATHS_MARKER, ...$paths]);
+    }
+
     private function request(string $method, string $path, ?array $body = null, bool $multipart = false, array $headers = []): array
     {
         $response = '';

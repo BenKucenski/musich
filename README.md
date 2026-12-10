@@ -51,7 +51,7 @@ Run the encryption command from a trusted machine with access to the musich data
 
 Make `age`, `ffprobe`, and `ffmpeg` available on the CLI's `PATH`. Set the account's public encryption recipient in Settings. For an age identity file, `age-keygen -y identity.txt` prints the public recipient. The importer reads the saved public recipient and leaves the private identity file untouched.
 
-Use an Immich API key with `user.read`, `album.read`, `album.create`, `albumAsset.create`, `asset.upload`, and `asset.download` permissions. From the repository root:
+Use an Immich API key with `user.read`, `album.read`, `album.create`, `albumAsset.create`, `asset.upload`, `asset.update`, and `asset.download` permissions. From the repository root:
 
 ```powershell
 php tasks/import_music.php YOUR_MUSICH_EMAIL C:\web\data\source_music\music --dry-run
@@ -60,7 +60,7 @@ php tasks/import_music.php YOUR_MUSICH_EMAIL C:\web\data\source_music\music
 
 The dry run counts eligible paths and distinct hashes without contacting Immich. Both modes report and skip MP3s over 32 MB (32,000,000 bytes). An import with only oversized files keeps the existing catalog. The import uploads one PNG per distinct SHA-256 of the complete MP3 bytes to a single owned **Music** album in Immich. Changing ID3 tags changes the hash. Each PNG uses embedded cover art, nearby `cover` / `folder` / `front` artwork, or a placeholder. Its PMI chunks contain the metadata and an age-encrypted copy of the original MP3. Album art, tags, and the content hash are visible to the storage owner.
 
-Musich keeps the source-relative paths in its own JSON catalog. Multiple paths can point to the same asset. Open `/library` to browse them. Run the same source folder again to refresh the catalog. Files removed from the source disappear from the catalog after a successful import. The importer leaves the remote assets in Music.
+Musich keeps the source-relative paths in its own JSON catalog. It also writes them into each asset's Immich description (`musich-paths` on the first line, then one path per line), so the Windows player can rebuild the folders from Immich alone; this needs `asset.update` on the key. For music imported before this was added, run `php tasks/tag_paths.php YOUR_MUSICH_EMAIL` once (`--dry-run` only counts). It skips songs whose paths are already written. Multiple paths can point to the same asset. Open `/library` to browse them. Run the same source folder again to refresh the catalog. Files removed from the source disappear from the catalog after a successful import. The importer leaves the remote assets in Music.
 
 The importer verifies that Immich returns the original PNG byte for byte before marking it complete. Keep the private data folder and import journals with your backup. Temporary Immich failures get up to three automatic retries. This includes a 404 while fetching a newly uploaded original. If a run still stops, rerunning reuses the saved asset ID or the same pending PNG checksum. Source MP3s remain intact.
 

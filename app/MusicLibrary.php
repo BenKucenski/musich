@@ -83,6 +83,12 @@ final class MusicLibrary
                 }
                 echo 'Ready: ' . $relative . PHP_EOL;
             }
+            try {
+                self::describeAll($remote, $scope, $tracks, $paths);
+            } catch (\Throwable $e) {
+                // Only other players use these; the import itself is complete.
+                fwrite(STDERR, 'Could not record folder paths in Immich (the API key needs asset.update): ' . $e->getMessage() . PHP_EOL);
+            }
             $fresh = [
                 'version' => 1,
                 'source' => $root,
@@ -96,6 +102,42 @@ final class MusicLibrary
         } finally {
             fclose($lock);
         }
+    }
+
+    /**
+     * Writes each song's folder paths into its Immich asset, so other players (the Windows app) can rebuild the
+     * folders from Immich alone. The import journal remembers what was written, so unchanged songs are skipped.
+     *
+     * @param array<string, array{assetId: string}> $tracks hash => track
+     * @param array<string, string> $paths relative path => hash
+     */
+    public static function describeAll(ImmichMusic $remote, ?string $scope, array $tracks, array $paths): int
+    {
+        $byHash = [];
+        foreach ($paths as $relative => $hash) {
+            $byHash[$hash][] = (string) $relative;
+        }
+        $written = 0;
+        foreach ($byHash as $hash => $list) {
+            $asset = $tracks[$hash]['assetId'] ?? null;
+            if (!is_string($asset)) {
+                continue;
+            }
+            sort($list, SORT_STRING);
+            $text = ImmichMusic::pathsText($list);
+            $journal = $scope === null ? null : $scope . '/' . $hash . '.json';
+            $record = $journal === null ? [] : Settings::read($journal);
+            if ($journal !== null && ($record['describedPaths'] ?? null) === hash('sha256', $text)) {
+                continue;
+            }
+            $remote->describe($asset, $list);
+            $written++;
+            if ($journal !== null && $record) {
+                $record['describedPaths'] = hash('sha256', $text);
+                Settings::save($journal, $record);
+            }
+        }
+        return $written;
     }
 
     private static function importTrack(ImmichMusic $remote, string $album, string $scope, string $source, string $hash, string $recipient): array
