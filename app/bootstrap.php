@@ -7,7 +7,7 @@ ini_set('display_errors', '0');
 umask(0077);
 
 // Raise this whenever a stylesheet or script changes, so browsers fetch it again.
-const JS_VERSION = 1;
+const JS_VERSION = 2;
 
 define('DATA_FOLDER', getenv('MUSICH_DATA_FOLDER') ?: __DIR__ . '/../data');
 

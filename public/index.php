@@ -55,6 +55,8 @@ try {
     require $projectRoot . '/app/MusicPackage.php';
     require $projectRoot . '/app/ImmichMusic.php';
     require $projectRoot . '/app/VirtualFolders.php';
+    require $projectRoot . '/app/LibraryLayout.php';
+    require $projectRoot . '/app/LibraryCatalog.php';
     require $projectRoot . '/app/StemDeck.php';
     require $projectRoot . '/app/Stems.php';
     require $projectRoot . '/app/Visuals.php';

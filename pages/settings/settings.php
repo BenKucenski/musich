@@ -5,6 +5,7 @@ namespace pages\settings;
 
 use InvalidArgumentException;
 use Musich\CurrentUser;
+use Musich\LibraryCatalog;
 use Musich\Page;
 use Musich\Settings as UserSettings;
 use Musich\StemDeck;
@@ -39,9 +40,13 @@ final class settings extends Page
     public static function Post(): void
     {
         $action = self::field('action');
-        if (!in_array($action, ['immich', 'test', 'disconnect', 'encryption', 'player', 'stems', 'clear_stems'], true)) {
+        if (!in_array($action, ['immich', 'test', 'disconnect', 'encryption', 'player', 'stems', 'clear_stems', 'update_library', 'reset_library'], true)) {
             http_response_code(403);
             self::$Error = 'This action is unavailable.';
+            return;
+        }
+        if ($action === 'update_library' || $action === 'reset_library') {
+            self::library($action === 'reset_library');
             return;
         }
         $file = self::$file;
@@ -108,6 +113,23 @@ final class settings extends Page
         // A device that is already staying signed in takes the new length right away.
         if ($action === 'player' && CurrentUser::isRemembered()) {
             CurrentUser::signIn(CurrentUser::account(), true);
+        }
+        $_SESSION['notice'] = $notice;
+        self::redirect('/settings');
+    }
+
+    /** Update from Musich adds new songs; Reset (confirmed on the form) also starts the folders again. */
+    private static function library(bool $reset): void
+    {
+        if ($reset && self::field('confirm_reset') !== '1') {
+            self::$Error = 'Tick the box to confirm that your folders and playlists will be deleted.';
+            return;
+        }
+        try {
+            $notice = LibraryCatalog::refresh(CurrentUser::account()->Email, $reset);
+        } catch (InvalidArgumentException | RuntimeException $e) {
+            self::$Error = $e->getMessage();
+            return;
         }
         $_SESSION['notice'] = $notice;
         self::redirect('/settings');

@@ -93,10 +93,24 @@ final class VirtualFolders
             throw new InvalidArgumentException('Choose an existing destination folder.');
         }
 
+        if ($action === 'playlist') {
+            // Marks or unmarks a folder as a playlist, which remembers its place.
+            if (count($items) !== 1 || !is_string($items[0]) || $items[0] === '' || !isset($folders[$items[0]])) {
+                throw new InvalidArgumentException('Choose one folder to make a playlist.');
+            }
+            $playlists = $catalog['playlists'] ?? [];
+            if ($name === 'on') {
+                $playlists[$items[0]] ??= bin2hex(random_bytes(8));
+            } else {
+                unset($playlists[$items[0]]);
+            }
+            $catalog['playlists'] = $playlists;
+            return $catalog;
+        }
         if ($action === 'create') {
             self::checkName($name);
             $target = self::join($destination, $name);
-            if (isset($folders[$target]) || isset($paths[$target])) {
+            if (self::taken($target, $folders, $paths)) {
                 throw new InvalidArgumentException('That name is already used in this folder.');
             }
             $folders[$target] = $explicit[$target] = true;
@@ -116,7 +130,8 @@ final class VirtualFolders
                     }
                     $target = self::join(self::parent($source), $name);
                     if ($target !== $source) {
-                        if (isset($folders[$target]) || isset($paths[$target])) {
+                        // Only the case changing is fine: "gaga" can become "Gaga".
+                        if (mb_strtolower($target) !== mb_strtolower($source) && self::taken($target, $folders, $paths)) {
                             throw new InvalidArgumentException('That name is already used in this folder.');
                         }
                         self::transfer($source, $target, true, $paths, $folders, $explicit);
@@ -136,16 +151,36 @@ final class VirtualFolders
             $explicit[$path] = true;
         }
 
-        $sourcePaths = $catalog['sourcePaths'] ?? $catalog['paths'];
-        $edits = array_diff_assoc($paths, $sourcePaths);
-        foreach (array_diff_key($sourcePaths, $paths) as $path => $_) {
-            $edits[$path] = null;
-        }
-        $catalog['sourcePaths'] = $sourcePaths;
+        $catalog['playlists'] = self::playlists($catalog['playlists'] ?? [], $action, $items, $destination, $name, $folders);
+        unset($catalog['sourcePaths'], $catalog['edits']);
         $catalog['paths'] = $paths;
-        $catalog['edits'] = $edits;
         $catalog['folders'] = array_map('strval', array_keys($explicit));
         return $catalog;
+    }
+
+    /**
+     * Playlists go with their folder when it is renamed or moved, and are dropped when it is removed.
+     *
+     * @param array<string, string> $playlists folder => playlist id
+     * @param array<string, true> $folders the folders after the change
+     */
+    private static function playlists(array $playlists, string $action, array $items, string $destination, string $name, array $folders): array
+    {
+        $kept = [];
+        foreach ($playlists as $folder => $id) {
+            $folder = (string) $folder;
+            foreach ($action === 'rename' || $action === 'move' ? $items : [] as $item) {
+                if ($folder === $item || str_starts_with($folder, $item . '/')) {
+                    $target = $action === 'rename' ? self::join(self::parent($item), $name) : self::join($destination, self::name($item));
+                    $folder = $target . substr($folder, strlen($item));
+                    break;
+                }
+            }
+            if (isset($folders[$folder])) {
+                $kept[$folder] = $id;
+            }
+        }
+        return $kept;
     }
 
     private static function transfer(string $source, string $target, bool $move, array &$paths, array &$folders, array &$explicit): void
@@ -208,6 +243,18 @@ final class VirtualFolders
         ];
     }
 
+    /** Names match without regard to case, so "Gaga" and "GaGa" can't sit side by side. */
+    private static function taken(string $target, array $folders, array $paths): bool
+    {
+        $lower = mb_strtolower($target);
+        foreach ([...array_keys($folders), ...array_keys($paths)] as $path) {
+            if (mb_strtolower((string) $path) === $lower) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static function join(string $folder, string $name): string
     {
         return $folder === '' ? $name : $folder . '/' . $name;
@@ -218,29 +265,5 @@ final class VirtualFolders
         if ($name === '' || strlen($name) > 200 || preg_match('~[/\\\\\x00-\x1f]~', $name) || $name === '.' || $name === '..') {
             throw new InvalidArgumentException('Enter a valid folder name.');
         }
-    }
-
-    public static function preserveEdits(array $fresh, array $previous): array
-    {
-        if (!$previous || $fresh['source'] !== $previous['source'] ||
-            $fresh['server'] !== $previous['server'] || $fresh['owner'] !== $previous['owner']) {
-            return $fresh;
-        }
-        $fresh['sourcePaths'] = $fresh['paths'];
-        $fresh['edits'] = $previous['edits'] ?? [];
-        $fresh['folders'] = $previous['folders'] ?? [];
-        foreach ($fresh['edits'] as $path => $hash) {
-            if ($hash === null) {
-                unset($fresh['paths'][$path]);
-                continue;
-            }
-            if (!isset($fresh['tracks'][$hash]) && isset($previous['tracks'][$hash])) {
-                $fresh['tracks'][$hash] = $previous['tracks'][$hash];
-            }
-            if (isset($fresh['tracks'][$hash])) {
-                $fresh['paths'][$path] = $hash;
-            }
-        }
-        return $fresh;
     }
 }

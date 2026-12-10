@@ -5,6 +5,7 @@ namespace pages\library;
 
 use InvalidArgumentException;
 use Musich\CurrentUser;
+use Musich\LibraryCatalog;
 use Musich\Page;
 use Musich\Settings;
 use Musich\VirtualFolders;
@@ -31,6 +32,7 @@ final class library extends Page
     {
         $email = CurrentUser::account()->Email;
         self::$Account = hash('sha256', $email);
+        LibraryCatalog::upgrade($email);
         self::$Data = self::data($email);
         self::$Player = Settings::player($email);
         self::$Presets = Settings::read(Settings::forUser($email))['presets'] ?? [];
@@ -65,6 +67,8 @@ final class library extends Page
         return [
             'folders' => array_map('strval', array_keys(VirtualFolders::folders($catalog))),
             'tracks' => VirtualFolders::tracks($catalog),
+            'playlists' => (object) ($catalog['playlists'] ?? []),
+            'places' => (object) LibraryCatalog::places($email),
         ];
     }
 }

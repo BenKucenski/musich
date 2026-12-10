@@ -81,8 +81,9 @@ const settle = () => new Promise(resolve => setImmediate(() => setImmediate(reso
 /**
  * Opens the library page.
  * songs are paths; storage is what an earlier visit left behind (pass the same Map to "reload").
+ * playlists maps playlist folders to their ids, places those ids to where the server says each was left.
  */
-async function open(songs, {storage = new Map(), url = '', failing = () => false} = {}) {
+async function open(songs, {storage = new Map(), url = '', failing = () => false, playlists = {}, places = {}} = {}) {
     const folders = new Set(['']);
     for (const song of songs) {
         const parts = song.split('/');
@@ -101,7 +102,7 @@ async function open(songs, {storage = new Map(), url = '', failing = () => false
         return elements.get(selector);
     };
     Object.assign(find('#library').dataset, {account: 'test', keepDays: '30', keepPlayed: '0', stems: '0'});
-    find('#library-data').textContent = JSON.stringify({folders: [...folders], tracks});
+    find('#library-data').textContent = JSON.stringify({folders: [...folders], tracks, playlists, places});
     find('#include-subfolders').checked = true;
 
     const document = new Element('document');

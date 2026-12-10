@@ -16,6 +16,8 @@ const audio = $('#track-audio');
 const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
 
 let folders, children, tracksIn, trackAt;
+let playlists = new Map();   // playlist folder => its id
+let places = load('places', {});   // playlist id => where it was left
 let current = '';            // open folder, '' is the top
 let selected = new Set();    // paths of tracks and folders
 let anchor = null;
@@ -55,15 +57,26 @@ const nameOf = path => path.slice(path.lastIndexOf('/') + 1);
 const join = (folder, name) => folder === '' ? name : `${folder}/${name}`;
 const label = folder => folder === '' ? 'Music' : nameOf(folder);
 const isFolder = path => folders.has(path);
+const isPlaylist = folder => playlists.has(folder);
+/** A playlist always plays the songs in its subfolders too. */
+const deepFor = folder => isPlaylist(folder) || subfolders.checked;
+const folderIcon = folder => isPlaylist(folder) ? '🎶' : '📁';
 const within = (path, folder) => folder === '' || path === folder || path.startsWith(folder + '/');
 
+/** The two default folders stay at the top; everything else is by name. */
+const rank = folder => ({'By Artist and Album': 0, 'Imported': 1})[folder] ?? 2;
+
 function index(library) {
+    playlists = new Map(Object.entries(library.playlists ?? {}));
+    for (const [id, place] of Object.entries(library.places ?? {})) {
+        if (!places[id] || (place?.savedAt ?? 0) > (places[id].savedAt ?? 0)) places[id] = place;
+    }
     folders = new Set(library.folders);
     children = new Map(library.folders.map(folder => [folder, []]));
     tracksIn = new Map(library.folders.map(folder => [folder, []]));
     trackAt = new Map();
     for (const folder of library.folders) if (folder !== '') children.get(parentOf(folder)).push(folder);
-    for (const kids of children.values()) kids.sort((a, b) => collator.compare(nameOf(a), nameOf(b)));
+    for (const kids of children.values()) kids.sort((a, b) => rank(a) - rank(b) || collator.compare(nameOf(a), nameOf(b)));
     for (const track of library.tracks) {
         tracksIn.get(parentOf(track.path)).push(track);
         trackAt.set(track.path, track);
@@ -236,7 +249,7 @@ function renderTree() {
         const open = folder === '' || expanded.has(folder);
         const row = element('div', {className: 'tree-row' + (folder === current && !search ? ' active' : ''), tabIndex: 0},
             element('span', {className: 'tree-caret', textContent: folder !== '' && kids.length ? (open ? '▾' : '▸') : ''}),
-            element('span', {textContent: queue.source === folder ? '🔊' : '📁'}),
+            element('span', {textContent: queue.source === folder ? '🔊' : folderIcon(folder)}),
             element('span', {className: 'tree-name', textContent: label(folder), title: folder || 'Music'}),
             element('span', {className: 'tree-count', textContent: countUnder(folder)}));
         row.style.paddingLeft = `${0.4 + depth * 0.9}rem`;
@@ -288,7 +301,7 @@ function renderList() {
     const rows = visible().map(path => {
         const folder = isFolder(path);
         const track = trackAt.get(path);
-        const title = element('span', {className: 'cell title', textContent: folder ? `📁 ${nameOf(path)}` : track.title, title: path});
+        const title = element('span', {className: 'cell title', textContent: folder ? `${folderIcon(path)} ${nameOf(path)}` : track.title, title: path});
         const visual = window.visualLabel?.(track?.hash);
         if (visual) {
             // Ahead of the name, where a long one can't cut it off.
@@ -570,8 +583,9 @@ function showMenu(x, y, entries) {
     menuAt = [x, y];
     menu.replaceChildren(...entries.filter(Boolean).map(entry => {
         if (entry === '-') return element('hr');
-        const [text, run] = entry;
-        const node = element('button', {type: 'button', textContent: text, role: 'menuitem'});
+        const [text, run, detail] = entry;
+        const node = element('button', {type: 'button', textContent: text, role: 'menuitem', disabled: !run});
+        if (detail) node.append(element('small', {textContent: detail}));
         node.addEventListener('click', () => {
             menu.hidden = true;
             run();
@@ -587,11 +601,12 @@ function showMenu(x, y, entries) {
 function folderEntries(folder) {
     const real = folder !== '';
     return [
-        [canResume(folder) ? '▶ Resume' : '▶ Play', () => playFolder(folder, false)],
-        canResume(folder) && ['↺ Start over', () => playFolder(folder, undefined, true)],
+        [canResume(folder) || hasPlace(folder) ? '▶ Resume' : '▶ Play', () => playFolder(folder, false)],
+        (canResume(folder) || hasPlace(folder)) && ['↺ Start over', () => playFolder(folder, undefined, true)],
         ['⤮ Shuffle play', () => playFolder(folder, true)],
         '-',
         ['Open', () => openFolder(folder)],
+        real && [isPlaylist(folder) ? '✓ Playlist (remembers its place)' : '🎶 Make a playlist', () => markPlaylist(folder, !isPlaylist(folder))],
         window.visualMenu && ['✨ Visualization…', () => window.visualMenu([folder])],
         ['New folder inside…', () => newFolder(folder)],
         real && '-',
@@ -801,6 +816,7 @@ function startQueue(items, source, deep, start = null) {
         return;
     }
     items = ordered(items, start);
+    stashPlace(true);
     Object.assign(queue, {items, source, deep});
     void loadTrack(Math.max(0, items.findIndex(item => item.path === start)));
 }
@@ -812,11 +828,108 @@ function saveQueue() {
 
 const isQueued = (folder, deep) => queue.source === folder && queue.deep === deep;
 
+// ---- playlists -------------------------------------------------------
+// A playlist is a folder that remembers its own place: the order, the song and the time. Play
+// something else and come back, and it carries on there, on any device signed in to the account.
+const unsent = new Map();    // playlist id => place still to send to the server
+let placesSent = 0;
+
+const hasPlace = folder => Boolean(places[playlists.get(folder)]?.paths);
+
+/** Notes where the playlist being played is now. A list that played to its end starts again next time. */
+function stashPlace(force = false) {
+    const folder = queue.source;
+    const playing = queue.items[queue.position];
+    if (folder === null || !isPlaylist(folder) || !playing) return;
+    const inside = path => path.slice(folder.length + 1);
+    setPlace(folder, finished ? null : {
+        paths: queue.items.map(item => inside(item.path)),
+        current: inside(playing.path),
+        time: ready ? audio.currentTime : restoreTime,
+        shuffle
+    }, force);
+}
+
+function setPlace(folder, place, force = true) {
+    const id = playlists.get(folder);
+    if (!id) return;
+    // A forgotten place is kept as an empty one, so an older copy from the server can't bring it back.
+    places[id] = {...(place ?? {paths: null}), savedAt: Date.now()};
+    store('places', places);
+    unsent.set(id, places[id]);
+    if (force || Date.now() - placesSent > 15000) pushPlaces();
+}
+
+/** Sends places to the server; final is for a page being closed, which can't wait for answers. */
+function pushPlaces(final = false) {
+    placesSent = Date.now();
+    for (const [id, place] of [...unsent]) {
+        unsent.delete(id);
+        const body = {id, place: place.paths ? place : null};
+        const retry = () => { if (!unsent.has(id)) unsent.set(id, place); };
+        if (final) {
+            fetch('/places', {
+                method: 'POST', keepalive: true, body: JSON.stringify(body),
+                headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': $('meta[name="csrf-token"]').content}
+            }).catch(() => {});
+        } else {
+            send('/places', body).catch(error => { if (!/no longer in the library/.test(error.message)) retry(); });
+        }
+    }
+}
+
+/** Picks a playlist up where it was left; false when there is nowhere to pick up. */
+function resumePlaylist(folder) {
+    const place = places[playlists.get(folder)];
+    if (!place?.paths) return false;
+    const songs = new Map(folderQueue(folder, true).map(item => [item.path, item]));
+    const items = place.paths.map(path => songs.get(join(folder, path))).filter(Boolean);
+    const at = items.findIndex(item => item.path === join(folder, place.current));
+    if (at < 0) return false;
+    // Songs added to the playlist since go on the end.
+    const have = new Set(items.map(item => item.path));
+    const added = [...songs.values()].filter(item => !have.has(item.path));
+    stashPlace(true);
+    shuffle = place.shuffle === true;
+    store('shuffle', shuffle);
+    $('#shuffle-toggle').ariaPressed = shuffle;
+    Object.assign(queue, {items: items.concat(shuffle ? shuffled(added) : added), source: folder, deep: true});
+    void loadTrack(at, Number.isFinite(place.time) ? place.time : 0);
+    return true;
+}
+
+function playlistStatus(folder) {
+    const playing = queue.items[queue.position];
+    if (queue.source === folder && playing && !finished) return !loading && ready && !audio.paused ? 'Now playing' : 'Paused here';
+    const place = places[playlists.get(folder)];
+    if (!place?.paths) return 'From the start';
+    return `Resume at ${trackAt.get(join(folder, place.current))?.title ?? nameOf(place.current)}`;
+}
+
+async function markPlaylist(folder, on) {
+    const done = await change({action: 'playlist', items: [folder], name: on ? 'on' : 'off'},
+        on ? `${label(folder)} is a playlist now. It remembers where you leave it.` : `${label(folder)} is no longer a playlist.`);
+    if (done && queue.source === folder) {
+        queue.deep = deepFor(folder);
+        refreshQueue();
+        savePosition(true);
+    }
+}
+
+/** Every playlist, with where each was left, to go straight to one. */
+function playlistMenu(x, y) {
+    const all = [...playlists.keys()].sort((a, b) => collator.compare(nameOf(a), nameOf(b)));
+    showMenu(x, y, all.length
+        ? all.map(folder => [`🎶 ${label(folder)}`, () => openFolder(folder),
+            `${parentOf(folder) ? parentOf(folder) + ' · ' : ''}${playlistStatus(folder)}`])
+        : [['No playlists yet. Right-click a folder and choose Make a playlist.', null]]);
+}
+
 /** Play carries on when the current song is one this folder would play. */
 function canResume(folder) {
     const playing = queue.items[queue.position];
     return Boolean(playing) && !finished
-        && (subfolders.checked ? within(playing.path, folder) : parentOf(playing.path) === folder);
+        && (deepFor(folder) ? within(playing.path, folder) : parentOf(playing.path) === folder);
 }
 
 function resume() {
@@ -828,8 +941,9 @@ function resume() {
 /** Carries on with the current song, with the rest of this folder's songs around it. */
 function resumeIn(folder) {
     const playing = queue.items[queue.position];
-    const deep = subfolders.checked;
+    const deep = deepFor(folder);
     if (queue.source !== null && !isQueued(folder, deep)) {
+        stashPlace(true);
         const items = ordered(folderQueue(folder, deep, playing.path), playing.path);
         const position = items.findIndex(item => item.path === playing.path);
         items[position] = playing;
@@ -843,10 +957,14 @@ function resumeIn(folder) {
 
 /** random: true shuffles afresh; fromStart skips picking up where it left off. */
 function playFolder(folder, random, fromStart = false) {
-    const deep = subfolders.checked;
+    const deep = deepFor(folder);
     if (random !== true && !fromStart && canResume(folder)) {
         resumeIn(folder);
         return;
+    }
+    if (isPlaylist(folder)) {
+        if (fromStart || random === true) setPlace(folder, null);
+        else if (resumePlaylist(folder)) return;
     }
     if (random !== undefined) setShuffle(random);
     if (fromStart && isQueued(folder, deep)) void loadTrack(0);
@@ -861,7 +979,7 @@ function playFrom(path) {
         startQueue(visible().map(p => entry(trackAt.get(p))), null, false, path);
     } else {
         // With subfolders included, the open folder is the playlist, so it carries on past the song's own folder.
-        const deep = subfolders.checked;
+        const deep = deepFor(current);
         const folder = deep && within(path, current) ? current : parentOf(path);
         const at = queue.items.findIndex(item => item.path === path);
         if (at > -1 && isQueued(folder, deep)) void loadTrack(at);
@@ -956,9 +1074,9 @@ function showState() {
         toggle.title = mine ? STATES[state].action : 'Play';
         toggle.ariaLabel = toggle.title;
     }
-    const main = !controlsPlayer() ? '▶ Play' : state === 'loading' ? 'Loading…' : state === 'playing' ? '⏸ Pause' : '▶ Resume';
+    const main = !controlsPlayer() ? (!search && hasPlace(current) ? '▶ Resume' : '▶ Play') : state === 'loading' ? 'Loading…' : state === 'playing' ? '⏸ Pause' : '▶ Resume';
     $('#play-folder').textContent = main;
-    $('#start-over').disabled = search !== '' || !canResume(current);
+    $('#start-over').disabled = search !== '' || !(canResume(current) || hasPlace(current));
     document.dispatchEvent(new Event('playerchange'));
     const bar = $('#play-state');
     bar.hidden = state === '';
@@ -1004,6 +1122,7 @@ function savePosition(force = false) {
         playing: wantsPlayback,
         finished
     });
+    stashPlace(force);
 }
 
 /** Song buttons stop their clicks from reaching this, and start playback themselves. */
@@ -1125,7 +1244,10 @@ audio.addEventListener('ended', () => {
     }
 });
 for (const name of ['play', 'playing', 'pause', 'ended']) audio.addEventListener(name, showState);
-addEventListener('pagehide', () => savePosition(true));
+addEventListener('pagehide', () => {
+    savePosition(true);
+    pushPlaces(true);
+});
 
 // ---- tree width ------------------------------------------------------
 const splitter = $('#splitter');
@@ -1217,6 +1339,16 @@ $('#play-folder').addEventListener('click', () => {
     else resumeIn(current);
 });
 $('#shuffle-folder').addEventListener('click', () => playOpen(true));
+// Playlists sits next to Library at the top; from another page it comes here and opens.
+const navPlaylists = document.querySelector('#nav-playlists');
+const openPlaylists = () => {
+    const box = navPlaylists.getBoundingClientRect();
+    playlistMenu(box.left, box.bottom + 4);
+};
+navPlaylists?.addEventListener('click', event => {
+    event.preventDefault();
+    openPlaylists();
+});
 $('#expand-all').addEventListener('click', () => {
     const below = foldersUnder(current);
     setOpen(below, !below.every(path => listOpen.has(path)));
@@ -1232,7 +1364,7 @@ $('#clear-selection').addEventListener('click', () => {
 subfolders.addEventListener('change', () => {
     store('subfolders', subfolders.checked);
     if (queue.source === null) return;
-    queue.deep = subfolders.checked;
+    queue.deep = deepFor(queue.source);
     refreshQueue();
     savePosition(true);
 });
@@ -1291,5 +1423,9 @@ if (last && trackAt.get(last.path)?.hash === last.hash) {
     void loadTrack(items.findIndex(item => item.path === last.path),
         Number.isFinite(last.time) ? Math.max(0, last.time) : 0, last.finished !== true);
     finished = last.finished === true;
+}
+if (location.hash === '#playlists' && navPlaylists) {
+    history.replaceState(null, '', location.pathname + location.search);
+    openPlaylists();
 }
 void loadSaved().then(keepShell);

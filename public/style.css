@@ -74,6 +74,8 @@ input[type="checkbox"], input[type="radio"] { display: inline; width: auto; marg
 .app .context-menu button { display: block; width: 100%; text-align: left; background: transparent; color: #eae9f2; font-weight: 500; }
 .app .context-menu button:hover, .app .context-menu button:focus-visible { background: #403863; }
 .context-menu hr { border: 0; border-top: 1px solid #3d394d; margin: .3rem 0; }
+.context-menu button small { display: block; color: #a9a5bd; font-weight: 400; font-size: .8rem; }
+.app .context-menu button:disabled { color: #a9a5bd; background: transparent; cursor: default; }
 dialog { width: min(26rem, calc(100% - 2rem)); background: #1e1c29; color: inherit; border: 1px solid #666078; border-radius: .75rem; padding: 1.25rem; }
 dialog::backdrop { background: #0009; }
 dialog .actions { justify-content: flex-end; }

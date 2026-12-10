@@ -28,6 +28,8 @@ try {
     require __DIR__ . '/../app/ImmichMusic.php';
     require __DIR__ . '/../app/MusicLibrary.php';
     require __DIR__ . '/../app/VirtualFolders.php';
+    require __DIR__ . '/../app/LibraryLayout.php';
+    require __DIR__ . '/../app/LibraryCatalog.php';
 
     $account = UserAccount::Find($argv[1]);
     if (!$account || $account->MustChangePassword) {
@@ -43,14 +45,25 @@ try {
     if (($catalog['server'] ?? null) !== $server) {
         throw new RuntimeException('The catalog was imported from a different Immich server than the one in Settings.');
     }
-    $songs = count(array_unique($catalog['paths']));
-    printf("%d paths for %d songs.\n", count($catalog['paths']), $songs);
+    // The paths the songs had on disk: recorded per song since the default folders, before that the catalog's own.
+    $disk = [];
+    if (isset($catalog['sources'])) {
+        foreach ($catalog['sources'] as $hash => $list) {
+            foreach ($list as $path) {
+                $disk[$path] = (string) $hash;
+            }
+        }
+    } else {
+        $disk = $catalog['sourcePaths'] ?? $catalog['paths'];
+    }
+    $songs = count(array_unique($disk));
+    printf("%d paths for %d songs.\n", count($disk), $songs);
     if ($argc === 3) {
         exit;
     }
     $remote = new ImmichMusic($server, $settings['immich']['api_key'] ?? '');
     $scope = dirname($file) . '/' . hash('sha256', $server . '/' . ($catalog['owner'] ?? ''));
-    $written = MusicLibrary::describeAll($remote, is_dir($scope) ? $scope : null, $catalog['tracks'], $catalog['paths']);
+    $written = MusicLibrary::describeAll($remote, is_dir($scope) ? $scope : null, $catalog['tracks'], $disk);
     printf("Wrote the paths of %d songs to Immich (%d were already up to date).\n", $written, $songs - $written);
 } catch (Throwable $e) {
     fwrite(STDERR, $e->getMessage() . PHP_EOL);

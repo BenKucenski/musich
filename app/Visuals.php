@@ -12,7 +12,7 @@ use RuntimeException;
  */
 final class Visuals
 {
-    public const MODES = ['bars', 'scope', 'tunnel', 'starburst', 'starfield', 'hippy', 'stems'];
+    public const MODES = ['bars', 'scope', 'tunnel', 'starburst', 'starfield', 'hippy', 'stems', 'lava'];
 
     public static function all(string $email): array
     {

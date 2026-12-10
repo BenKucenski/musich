@@ -7,6 +7,20 @@ $servers = settings::$Servers;
 ?>
 <div class="grid">
     <section class="panel">
+        <h2>Library</h2>
+        <form method="post" action="/settings">
+            <?= Csrf::HiddenInput() ?>
+            <p class="help">Adds songs imported since the last update to <strong>By Artist and Album</strong> and <strong>Imported</strong>. Your own folders and playlists stay as they are.</p>
+            <button name="action" value="update_library">Update from Musich</button>
+        </form>
+        <form method="post" action="/settings" class="disconnect">
+            <?= Csrf::HiddenInput() ?>
+            <p class="message error">Reset deletes every folder and playlist you made or changed, and files all your songs into the default folders again. This cannot be undone. Your songs in Immich, saved songs and stems are not affected.</p>
+            <label class="check"><input type="checkbox" name="confirm_reset" value="1" required> I understand my folders and playlists will be deleted</label>
+            <button class="secondary" name="action" value="reset_library">Reset folders</button>
+        </form>
+    </section>
+    <section class="panel">
         <h2>Player</h2>
         <form method="post" action="/settings">
             <?= Csrf::HiddenInput() ?>

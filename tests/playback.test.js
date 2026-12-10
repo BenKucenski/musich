@@ -193,3 +193,67 @@ test('saved copies that also fail are not retried round the loop forever', async
     await page.run('next()');
     assert.ok(downloads < 10, `${downloads} downloads`);
 });
+
+// ---- playlists: folders that remember their own place ----
+const LISTS = {playlists: {Rock: 'aaaaaaaaaaaaaaaa'}};
+
+test('a playlist picks up where it was left after something else played', async () => {
+    const page = await open(SONGS, LISTS);
+    await page.run("playFolder('Rock', false)");
+    await page.run('next()');
+    await page.seek(42);
+    await page.run("playFolder('Jazz', false)");
+    assert.equal(page.playing(), 'Jazz/6.mp3');
+    await page.run("openFolder('Rock')");
+    assert.equal(page.mainButton(), '▶ Resume');
+    await page.click('#play-folder');
+    assert.equal(page.playing(), 'Rock/Alpha/2.mp3');
+    assert.equal(page.audio.currentTime, 42);
+    assert.deepEqual(page.queued(), ROCK);
+});
+
+test('a playlist plays its subfolders even when they are left out elsewhere', async () => {
+    const page = await open(SONGS, LISTS);
+    await page.includeSubfolders(false);
+    await page.run("playFolder('Rock', false)");
+    assert.deepEqual(page.queued(), ROCK);
+});
+
+test('Start over forgets a playlist\'s place', async () => {
+    const page = await open(SONGS, LISTS);
+    await page.run("playFolder('Rock', false)");
+    await page.run('next()');
+    await page.run("playFolder('Jazz', false)");
+    await page.run("playFolder('Rock', undefined, true)");
+    assert.equal(page.playing(), ROCK[0]);
+});
+
+test('a playlist that played to its end starts again from the top', async () => {
+    const page = await open(SONGS, LISTS);
+    await page.run('loop = false');
+    await page.run("playFolder('Rock', false)");
+    for (let i = 0; i < ROCK.length; i++) await page.finishSong();
+    await page.run("playFolder('Jazz', false)");
+    await page.run("playFolder('Rock', false)");
+    assert.equal(page.playing(), ROCK[0]);
+    assert.equal(page.audio.currentTime, 0);
+});
+
+test('a place saved on another device is picked up', async () => {
+    const place = {paths: ROCK.map(path => path.slice(5)), current: 'Beta/3.mp3', time: 17, shuffle: false, savedAt: 1};
+    const page = await open(SONGS, {...LISTS, places: {aaaaaaaaaaaaaaaa: place}});
+    await page.run("playFolder('Rock', false)");
+    assert.equal(page.playing(), 'Rock/Beta/3.mp3');
+    assert.equal(page.audio.currentTime, 17);
+});
+
+test('a playlist\'s place is kept across a reload', async () => {
+    const storage = new Map();
+    const first = await open(SONGS, {...LISTS, storage});
+    await first.run("playFolder('Rock', false)");
+    await first.run('next()');
+    await first.run("playFolder('Jazz', false)");
+    const again = await open(SONGS, {...LISTS, storage});
+    await again.run("playFolder('Rock', false)");
+    assert.equal(again.playing(), 'Rock/Alpha/2.mp3');
+});

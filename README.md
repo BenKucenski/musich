@@ -60,7 +60,9 @@ php tasks/import_music.php YOUR_MUSICH_EMAIL C:\web\data\source_music\music
 
 The dry run counts eligible paths and distinct hashes without contacting Immich. Both modes report and skip MP3s over 32 MB (32,000,000 bytes). An import with only oversized files keeps the existing catalog. The import uploads one PNG per distinct SHA-256 of the complete MP3 bytes to a single owned **Music** album in Immich. Changing ID3 tags changes the hash. Each PNG uses embedded cover art, nearby `cover` / `folder` / `front` artwork, or a placeholder. Its PMI chunks contain the metadata and an age-encrypted copy of the original MP3. Album art, tags, and the content hash are visible to the storage owner.
 
-Musich keeps the source-relative paths in its own JSON catalog. It also writes them into each asset's Immich description (`musich-paths` on the first line, then one path per line), so the Windows player can rebuild the folders from Immich alone; this needs `asset.update` on the key. For music imported before this was added, run `php tasks/tag_paths.php YOUR_MUSICH_EMAIL` once (`--dry-run` only counts). It skips songs whose paths are already written. Multiple paths can point to the same asset. Open `/library` to browse them. Run the same source folder again to refresh the catalog. Files removed from the source disappear from the catalog after a successful import. The importer leaves the remote assets in Music.
+Musich records each song's source-relative paths in its own JSON catalog. It also writes them into each asset's Immich description (`musich-paths` on the first line, then one path per line), so the Windows player can rebuild the folders from Immich alone; this needs `asset.update` on the key. For music imported before this was added, run `php tasks/tag_paths.php YOUR_MUSICH_EMAIL` once (`--dry-run` only counts). It skips songs whose paths are already written. Multiple paths can point to the same asset.
+
+Each import files the songs that are new to the library into two folders at the top of `/library` (see [Default folders](#default-folders-update-and-reset)) and leaves every other folder as it is. Importing another source folder adds to the same library. The importer leaves the remote assets in Music.
 
 The importer verifies that Immich returns the original PNG byte for byte before marking it complete. Keep the private data folder and import journals with your backup. Temporary Immich failures get up to three automatic retries. This includes a 404 while fetching a newly uploaded original. If a run still stops, rerunning reuses the saved asset ID or the same pending PNG checksum. Source MP3s remain intact.
 
@@ -71,9 +73,20 @@ The [design proposal](documents/immich_music_design_v2.md) provides context for 
 
 **Options → 🚗 Car mode** shows the song in large type with big previous, play/pause, and next buttons, and keeps the screen on. A reload comes back to it. The album (or the folder name, if the song has no album tag) and title are sent together as the song title, which is what a car display receives over Bluetooth.
 
-**✨ Visualizer** (under **Options** and in **EQ**) fills the screen (tap to open or close its controls, which include **Exit full screen**): spectrum bars, oscilloscope, tunnel, starburst, starfield, hippy mode, and stems. If the song has been split, the stems drive it. **Hippy mode** needs stems: the vocals grow the flowers, the bass swirls the picture, the drums send out rainbow rings, and the other instruments draw a kaleidoscope. It is not for use while driving: while it is open the browser is asked for your location, and moving faster than about 20 mph switches to car mode and keeps the visualizer off for two minutes. If location is denied or unavailable, musich cannot detect movement and only warns you. Location, and keeping the screen on, need HTTPS. Your location stays on the device.
+**✨ Visualizer** (under **Options** and in **EQ**) fills the screen (tap to open or close its controls, which include **Exit full screen**): spectrum bars, oscilloscope, tunnel, starburst, starfield, hippy mode, stems, and lava lamps. If the song has been split, the stems drive it. **Hippy mode** needs stems: the vocals grow the flowers, the bass swirls the picture, the drums send out rainbow rings, and the other instruments draw a kaleidoscope. **Lava lamps** gives each stem its own lamp, vocals in the middle (low, middle and high parts of the mix without stems); the louder a part, the hotter its lamp runs, and a hard hit bursts a blob. The visualizer is not for use while driving: while it is open the browser is asked for your location, and moving faster than about 20 mph switches to car mode and keeps the visualizer off for two minutes. If location is denied or unavailable, musich cannot detect movement and only warns you. Location, and keeping the screen on, need HTTPS. Your location stays on the device.
 
 Each song can have its own visualization, shared by all your devices, so a playlist can be left running at an event. Set it ahead of time from a song's or folder's ⋯ menu with **✨ Visualization…** (several selected songs work too), or press **📌 Save** while watching. Songs with a saved one show ✨ before their name. For other songs, stepping through with ‹ › is remembered for that song, and a song never watched uses the last one you picked. A song saved as hippy mode shows the tunnel until its stems are available.
+
+## Default folders, Update and Reset
+
+The library starts with two folders at the top:
+
+- **By Artist and Album:** `Artist / Album / NN Title.mp3`, from the song's tags.
+- **Imported:** the folders the songs were in on disk when they were imported.
+
+Folder names match without regard to case, and the first spelling found is kept: if `Gaga` is seen first, songs tagged `GaGa` go into `Gaga`. The same applies when you make or rename folders. A library from before these folders gets them the first time it opens: its folders, with your changes, move into **Imported**, and every song is added to **By Artist and Album**.
+
+**Settings → Library → Update from Musich** adds songs imported since the last update, with the folders recorded for them in Immich, and leaves your own folders and playlists alone. **Reset folders** (tick the box to confirm) deletes every folder and playlist and files all songs into the default folders again. Songs in Immich, saved songs and stems are not affected.
 
 ## Organize and play
 
@@ -82,11 +95,12 @@ Each song can have its own visualization, shared by all your devices, so a playl
 The Library page is a folder tree beside the open folder's track list, with the player below. Browsing, searching, and organizing keep the music playing.
 
 - **Play:** press a song's play button or double-click it. **Play** and **Shuffle play** start the open folder, and a folder's own play button starts that folder. **Include subfolders** chooses whether the folders below are played too; the playlist then covers the whole open folder, even when you start from a song inside one of them. While the open folder holds the current song, **Play** reads **Pause**, **Resume**, or **Loading…**. A shuffled playlist keeps its order (also after a reload) until you press **Shuffle play** again. **🔁 Loop** in the player (on by default) starts the playlist again when it ends, shuffled or in order; turn it off to stop there.
+- **Playlists:** a folder's ⋯ menu → **🎶 Make a playlist**. A playlist (🎶) remembers its own place: the order, the song and the time. Play something else and come back, and **Play** reads **▶ Resume** and picks up there, on any of your devices. **↺ Start over** or **Shuffle play** begins it again, and one that played to its end starts from the top. A playlist always plays the songs in its subfolders too, and keeps its place when renamed or moved. **Playlists** at the top of the page lists them all, with where each was left.
 - **Expand:** the ▸ beside a folder shows its contents in the list, and **Expand all** opens every folder below the current one.
 - **Select:** click, Ctrl-click, or Shift-click. Use **Copy to…**, **Move to…**, the right-click menu, or drag onto a folder in the tree, list, or path. The **Drag to** setting picks copy or move; hold Ctrl to copy or Shift to move.
 - **Folders:** create, rename (F2), copy, move, and remove them. Remove only takes away extra copies and empty folders, so a song never drops out of the library.
 
-These changes apply to the virtual library and survive a reimport of the same source. After a reload the player carries on from the same song and position, and **▶ Resume** on the folder you were playing picks it up; **↺ Start over** begins again. Browsers often block autoplay until you click the page. To avoid that, allow sound for the site in the browser's site settings.
+These changes apply to the virtual library and survive later imports. After a reload the player carries on from the same song and position, and **▶ Resume** on the folder you were playing picks it up; **↺ Start over** begins again. Browsers often block autoplay until you click the page. To avoid that, allow sound for the site in the browser's site settings.
 
 ## Stay signed in and listen offline
 

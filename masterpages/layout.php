@@ -26,6 +26,7 @@ $app = $this->CurrentPage === '/library';
     <?php if ($account && !$account->MustChangePassword): ?>
     <nav class="nav">
         <a href="/library"<?= $app ? ' aria-current="page"' : '' ?>>Library</a>
+        <a href="/library#playlists" id="nav-playlists" aria-haspopup="menu">Playlists</a>
         <a href="/settings"<?= $this->CurrentPage === '/settings' ? ' aria-current="page"' : '' ?>>Settings</a>
     </nav>
     <?php endif ?>

@@ -89,16 +89,10 @@ final class MusicLibrary
                 // Only other players use these; the import itself is complete.
                 fwrite(STDERR, 'Could not record folder paths in Immich (the API key needs asset.update): ' . $e->getMessage() . PHP_EOL);
             }
-            $fresh = [
-                'version' => 1,
-                'source' => $root,
-                'server' => $server,
-                'owner' => $owner,
-                'albumId' => $album,
-                'tracks' => $tracks,
-                'paths' => $paths,
-            ];
-            Settings::save($catalog, VirtualFolders::preserveEdits($fresh, Settings::read($catalog)));
+            // New songs are filed into the default folders; the folders already in the library stay as they are.
+            Settings::save($catalog, LibraryCatalog::update(Settings::read($catalog), [
+                'source' => $root, 'server' => $server, 'owner' => $owner, 'albumId' => $album,
+            ], $tracks, LibraryLayout::sourcesOf($paths)));
         } finally {
             fclose($lock);
         }

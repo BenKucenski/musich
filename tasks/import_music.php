@@ -21,6 +21,8 @@ try {
     require __DIR__ . '/../app/ImmichMusic.php';
     require __DIR__ . '/../app/MusicLibrary.php';
     require __DIR__ . '/../app/VirtualFolders.php';
+    require __DIR__ . '/../app/LibraryLayout.php';
+    require __DIR__ . '/../app/LibraryCatalog.php';
 
     $account = UserAccount::Find($argv[1]);
     if (!$account || $account->MustChangePassword) {

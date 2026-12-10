@@ -109,6 +109,30 @@ final readonly class ImmichMusic
         $this->request('PUT', '/assets/' . self::id($asset), ['description' => self::pathsText($paths)]);
     }
 
+    /**
+     * Every asset in an album with its description, a page at a time: asset id => description (null if none).
+     *
+     * @return array<string, ?string>
+     */
+    public function albumAssets(string $album): array
+    {
+        $assets = [];
+        for ($page = 1; $page !== null && $page <= 1000;) {
+            $result = $this->request('POST', '/search/metadata', [
+                'albumIds' => [self::id($album)], 'withExif' => true, 'page' => $page, 'size' => 500,
+            ]);
+            foreach ($result['assets']['items'] ?? [] as $item) {
+                if (is_string($item['id'] ?? null)) {
+                    $text = $item['exifInfo']['description'] ?? $item['description'] ?? null;
+                    $assets[$item['id']] = is_string($text) ? $text : null;
+                }
+            }
+            $next = $result['assets']['nextPage'] ?? null;
+            $page = is_numeric($next) ? (int) $next : null;
+        }
+        return $assets;
+    }
+
     public static function pathsText(array $paths): string
     {
         return implode("\n", [self::PATHS_MARKER, ...$paths]);

@@ -156,7 +156,7 @@
     let tap = null;
     // Which visualization each song uses. Saved ones were chosen on purpose; the others
     // note what was last used for the song. Songs with neither get the last one picked.
-    const KEYS = ['bars', 'scope', 'tunnel', 'starburst', 'starfield', 'hippy', 'stems'];
+    const KEYS = ['bars', 'scope', 'tunnel', 'starburst', 'starfield', 'hippy', 'stems', 'lava'];
     let visuals = JSON.parse($('#visuals-data').textContent);
     let last = load('visual', 'bars');
     let mode = 0;
@@ -337,6 +337,266 @@
         flower(width / 2, height / 2, size * (.04 + voice * .12), -time * .5, (time * 30 + 120) % 360);
     }
 
+
+    // ---- lava lamps --------------------------------------------------
+    // One lamp per stem, vocals in the middle and a little bigger. Wax warms at the bottom, rises, cools and
+    // sinks; the louder a stem, the hotter its lamp runs. A hard hit bursts the biggest blob into droplets.
+    // Without stems the lamps are the low, middle and high parts of the mix.
+    const LAMP_ORDER = ['bass', 'drums', 'piano', 'guitar', 'other'];
+    const lamps = new Map();
+    const wax = document.createElement('canvas');   // the wax of one lamp, worked out small and then scaled up
+    const waxPaint = wax.getContext('2d', {willReadFrequently: true});
+    let lavaTime = 0;
+
+    function lampFor(key) {
+        if (!lamps.has(key)) {
+            lamps.set(key, {
+                level: 0, glow: 0, usual: 0, recent: 0, lastHit: 0, flash: 0,
+                wax: Array.from({length: 7}, () => ({
+                    x: Math.random() * 1.2 - .6, y: Math.random(), radius: .09 + Math.random() * .09,
+                    heat: Math.random() * 2 - 1, rise: 0, phase: Math.random() * Math.PI * 2, size: 1
+                })),
+                spray: []
+            });
+        }
+        return lamps.get(key);
+    }
+
+    /** The colour at a lightness from 0 to 1, keeping its hue. */
+    function shade(hex, lightness, alpha = 1) {
+        const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+        const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+        const hue = d === 0 ? 0 : max === r ? (g - b) / d % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        const light = (max + min) / 2;
+        const saturation = d === 0 ? 0 : d / (1 - Math.abs(2 * light - 1));
+        return `hsl(${hue * 60} ${Math.min(100, saturation * 100)}% ${Math.max(0, Math.min(100, lightness * 100))}% / ${alpha})`;
+    }
+
+    function burst(lamp, strength) {
+        const blob = lamp.wax.filter(w => w.size > .7).sort((a, b) => b.radius * b.size - a.radius * a.size)[0];
+        if (!blob) return;
+        const count = Math.min(11, 5 + Math.floor(strength * 10));
+        for (let i = 0; i < count; i++) {
+            const angle = Math.PI * 2 * (i + Math.random() * .6) / count;
+            const speed = .35 + strength * 1.1 + Math.random() * .35;
+            lamp.spray.push({
+                x: blob.x, y: blob.y, radius: blob.radius * (.22 + Math.random() * .22), life: 1,
+                speedX: Math.cos(angle) * speed * 2.4, speedY: Math.sin(angle) * speed
+            });
+        }
+        lamp.spray.splice(0, Math.max(0, lamp.spray.length - 30));
+        blob.size = .3;
+        lamp.flash = Math.min(1.4, Math.max(lamp.flash, .6 + strength));
+    }
+
+    function lava() {
+        const {width, height} = canvas;
+        const now = performance.now() / 1000;
+        const dt = Math.min(.1, Math.max(0, now - lavaTime));
+        lavaTime = now;
+
+        // Each lamp: a name, a colour and how loud it is now.
+        let list;
+        if (tap.stems.size) {
+            const others = [...tap.stems.keys()].filter(key => key !== 'vocals')
+                .sort((a, b) => ((LAMP_ORDER.indexOf(a) + 100) % 100 - (LAMP_ORDER.indexOf(b) + 100) % 100) || a.localeCompare(b));
+            const half = Math.ceil(others.length / 2);
+            const order = [...others.slice(0, half), ...(tap.stems.has('vocals') ? ['vocals'] : []), ...others.slice(half)];
+            list = order.map(key => [key, COLORS[key] ?? '#c9bcff', loudness(tap.stems.get(key))]);
+        } else {
+            list = [['low', '#6ea8ff', band(tap.mix, 40, 250) * 1.3], ['middle', '#ff7ac6', band(tap.mix, 300, 3000) * 1.6],
+                ['high', '#ffd166', band(tap.mix, 4000, 14000) * 2.2]];
+        }
+
+        // A dark room, lit a little by the lamps.
+        paint.fillStyle = 'rgb(10, 8, 18)';
+        paint.fillRect(0, 0, width, height);
+
+        // With vocals, their lamp stands in the very middle and the other stems share each side.
+        const voiceAt = list.findIndex(([key]) => key === 'vocals');
+        const slots = [];
+        if (voiceAt < 0) {
+            list.forEach((_, i) => slots.push([width * (i + .5) / list.length, width / list.length]));
+        } else {
+            const voiceWidth = width * 1.25 / (list.length + .25);
+            const side = (width - voiceWidth) / 2;
+            const left = voiceAt, right = list.length - voiceAt - 1;
+            for (let i = 0; i < left; i++) slots.push([side * (i + .5) / left, side / left]);
+            slots.push([width / 2, voiceWidth]);
+            for (let i = 0; i < right; i++) slots.push([width - side + side * (i + .5) / right, side / right]);
+        }
+        const narrowest = Math.min(width, ...slots.filter((_, i) => i !== voiceAt).map(([, w]) => w));
+        list.forEach(([key, color, level], i) => {
+            const lamp = lampFor(key);
+            // A hard hit: a sudden jump (not a swell), well above how loud this stem has been, not right after the last.
+            const loud = Math.min(1, level);
+            if (loud - lamp.recent > .14 && loud > lamp.usual * 1.4 + .1 && loud > .2 && now - lamp.lastHit > .35) {
+                lamp.lastHit = now;
+                burst(lamp, loud - lamp.usual);
+            }
+            lamp.recent += (loud - lamp.recent) * Math.min(1, dt * 10);
+            lamp.usual += (loud - lamp.usual) * Math.min(1, dt * 1.2);
+            lamp.flash *= Math.exp(-dt * 5);
+            lamp.level += (loud - lamp.level) * Math.min(1, dt * 8);
+            lamp.glow += (lamp.level - lamp.glow) * Math.min(1, dt * 2);
+            const voice = i === voiceAt;
+            const tall = height * .86 * (voiceAt < 0 || voice ? 1 : .88);
+            // Side lamps all match the narrowest slot, so a lone lamp on one side is not oversized.
+            const wide = Math.min((voice ? slots[i][1] : narrowest) * .62, tall * .36);
+            drawLamp(lamp, slots[i][0], height * .96, wide, tall, color, key, dt, now);
+        });
+    }
+
+    function drawLamp(lamp, middle, floor, width, height, color, name, dt, time) {
+        const baseTall = height * .2, capTall = height * .1;
+        const glassTop = floor - height + capTall, glassBottom = floor - baseTall, glassTall = glassBottom - glassTop;
+        const half = t => width * (.24 + .26 * Math.sin(t ** .8 * Math.PI * .92));   // t: 0 top .. 1 bottom
+
+        // Light spilling onto the wall and table.
+        const glow = paint.createRadialGradient(middle, glassBottom - glassTall * .3, 0, middle, glassBottom - glassTall * .3, width * (1.6 + lamp.glow));
+        glow.addColorStop(0, shade(color, .55, Math.min(1, (40 + lamp.glow * 90 + lamp.flash * 70) / 255)));
+        glow.addColorStop(1, shade(color, .55, 0));
+        paint.fillStyle = glow;
+        paint.fillRect(middle - width * 3, glassTop - width, width * 6, height + width * 2);
+
+        // The glass: narrow at the top, widest low down.
+        const glass = new Path2D();
+        for (let i = 0; i <= 24; i++) glass.lineTo(middle - half(i / 24), glassTop + glassTall * i / 24);
+        for (let i = 24; i >= 0; i--) glass.lineTo(middle + half(i / 24), glassTop + glassTall * i / 24);
+        glass.closePath();
+
+        // Liquid, lit from below.
+        const liquid = paint.createLinearGradient(0, glassTop, 0, glassBottom);
+        liquid.addColorStop(0, shade(color, .12 + lamp.flash * .08));
+        liquid.addColorStop(1, shade(color, .22 + lamp.glow * .25 + lamp.flash * .15));
+        paint.fillStyle = liquid;
+        paint.fill(glass);
+
+        // Wax: warmed at the bottom, it rises; at the top it cools and sinks. Louder means hotter.
+        const heat = .25 + lamp.level * 2.2;
+        const drag = Math.exp(-dt * 2.6);
+        for (const drop of lamp.spray) {
+            // Droplets fly out, slow in the thick liquid, sink as they cool, bounce off the glass, and melt away.
+            drop.speedX *= drag;
+            drop.speedY = drop.speedY * drag - dt * .12;
+            drop.x += drop.speedX * dt;
+            drop.y += drop.speedY * dt;
+            if (Math.abs(drop.x) > 1.15) {
+                drop.x = Math.sign(drop.x) * 1.15;
+                drop.speedX = -drop.speedX * .4;
+            }
+            if (drop.y < .02 || drop.y > .98) {
+                drop.y = Math.min(.98, Math.max(.02, drop.y));
+                drop.speedY = -drop.speedY * .4;
+            }
+            drop.life -= dt * .65;
+        }
+        lamp.spray = lamp.spray.filter(drop => drop.life > 0);
+        for (const blob of lamp.wax) {
+            blob.size += (1 - blob.size) * Math.min(1, dt * .7);
+            if (blob.y < .18) blob.heat += dt * heat * 1.6;
+            else if (blob.y > .8) blob.heat -= dt * (.9 + heat * .3);
+            else blob.heat -= dt * .08;
+            blob.heat = Math.min(1, Math.max(-1, blob.heat));
+            blob.rise += (blob.heat * (.12 + heat * .1) - blob.rise) * Math.min(1, dt * 1.5);
+            blob.y = Math.min(.98, Math.max(.02, blob.y + blob.rise * dt));
+            blob.x = Math.sin(time * (.15 + blob.radius) + blob.phase) * .55;
+        }
+
+        paint.save();
+        paint.clip(glass);
+        paint.imageSmoothingQuality = 'high';
+        paint.drawImage(meltedWax(lamp, width, glassTall, half, shade(color, .62 + lamp.level * .2 + lamp.flash * .1)),
+            middle - width * .6, glassTop, width * 1.2, glassTall);
+
+        // Droplets are drawn on their own, softly edged.
+        for (const drop of lamp.spray) {
+            const y = glassBottom - drop.y * glassTall;
+            const size = Math.max(0, drop.life);
+            const r = width * drop.radius * (.35 + size * .65) * (1 + Math.min(1, Math.hypot(drop.speedX, drop.speedY)) * .25);
+            const x = middle + drop.x * half(Math.min(1, Math.max(0, (y - glassTop) / glassTall))) * .8;
+            const soft = paint.createRadialGradient(x, y, 0, x, y, r * 1.15);
+            soft.addColorStop(0, shade(color, .66 + lamp.flash * .1, Math.min(1, drop.life * 2.5)));
+            soft.addColorStop(.8, shade(color, .66 + lamp.flash * .1, Math.min(1, drop.life * 2.5)));
+            soft.addColorStop(1, shade(color, .66, 0));
+            paint.fillStyle = soft;
+            paint.beginPath();
+            paint.arc(x, y, r * 1.15, 0, Math.PI * 2);
+            paint.fill();
+        }
+
+        // Glass shine.
+        const shine = paint.createLinearGradient(middle - width * .5, 0, middle + width * .5, 0);
+        shine.addColorStop(0, 'rgb(255 255 255 / 0)');
+        shine.addColorStop(.22, 'rgb(255 255 255 / .18)');
+        shine.addColorStop(.4, 'rgb(255 255 255 / 0)');
+        paint.fillStyle = shine;
+        paint.fill(glass);
+        paint.restore();
+
+        // Metal cap and base, and the lamp's name.
+        metal(middle, glassTop - capTall, half(0) * .55, half(0) * 1.05, capTall);
+        metal(middle, glassBottom, half(1) * 1.05, width * .62, baseTall);
+        paint.fillStyle = shade(color, .8);
+        paint.textAlign = 'center';
+        paint.font = `${Math.round(Math.max(11, width * .13))}px system-ui`;
+        paint.fillText(name, middle, floor - baseTall * .4);
+        paint.textAlign = 'start';
+    }
+
+    /**
+     * The wax of one lamp as metaballs: each blob adds to a field, and wherever the field is strong enough
+     * there is wax, so blobs that come close melt together. Worked out on a small grid, then scaled up smoothly.
+     */
+    function meltedWax(lamp, width, glassTall, half, color) {
+        const cols = 64, rows = Math.max(64, Math.min(200, Math.round(cols * glassTall / (width * 1.2))));
+        if (wax.width !== cols || wax.height !== rows) Object.assign(wax, {width: cols, height: rows});
+        const across = width * 1.2 / cols, down = glassTall / rows;   // canvas pixels per grid cell
+        const blobs = lamp.wax.map(blob => {
+            const t = 1 - blob.y;
+            const r = width * blob.radius * blob.size * (1 + lamp.level * .45);
+            return {x: cols / 2 + blob.x * half(t) * .8 / across, y: t * rows, rx: r * .9 / across, ry: r * (1.05 + Math.abs(blob.rise) * 1.5) / down};
+        });
+        // A pool of wax always lies on the bottom; it swells with the music.
+        blobs.push({x: cols / 2, y: rows, rx: half(1) * 1.1 / across, ry: rows * (.06 + lamp.level * .06)});
+        const image = waxPaint.createImageData(cols, rows);
+        waxPaint.fillStyle = color;
+        waxPaint.fillRect(0, 0, 1, 1);
+        const [red, green, blue] = waxPaint.getImageData(0, 0, 1, 1).data;
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+                let field = 0;
+                for (const blob of blobs) {
+                    const dx = (x + .5 - blob.x) / blob.rx, dy = (y + .5 - blob.y) / blob.ry;
+                    field += 1 / (dx * dx + dy * dy + .0001);
+                }
+                const at = (y * cols + x) * 4;
+                image.data[at] = red;
+                image.data[at + 1] = green;
+                image.data[at + 2] = blue;
+                image.data[at + 3] = Math.max(0, Math.min(255, (field - .9) * 900));
+            }
+        }
+        waxPaint.putImageData(image, 0, 0);
+        return wax;
+    }
+
+    function metal(middle, y0, topHalf, bottomHalf, tall) {
+        const shape = new Path2D();
+        shape.moveTo(middle - topHalf, y0);
+        shape.lineTo(middle + topHalf, y0);
+        shape.lineTo(middle + bottomHalf, y0 + tall);
+        shape.lineTo(middle - bottomHalf, y0 + tall);
+        shape.closePath();
+        const brushed = paint.createLinearGradient(middle - bottomHalf, 0, middle + bottomHalf, 0);
+        brushed.addColorStop(0, 'rgb(70 70 82)');
+        brushed.addColorStop(.3, 'rgb(205 205 215)');
+        brushed.addColorStop(.62, 'rgb(110 110 124)');
+        brushed.addColorStop(1, 'rgb(45 45 56)');
+        paint.fillStyle = brushed;
+        paint.fill(shape);
+    }
+
     const MODES = [
         ['Spectrum bars', () => {
             const {width, height} = canvas;
@@ -423,7 +683,8 @@
                 paint.font = `${Math.round(height / 40)}px system-ui`;
                 paint.fillText(analyser ? name : ['low', 'middle', 'high'][i], 12, tall * i + height / 30 + 4);
             });
-        }]
+        }],
+        ['Lava lamps', lava]
     ];
 
     function draw() {
